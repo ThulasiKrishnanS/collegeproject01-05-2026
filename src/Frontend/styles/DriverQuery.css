@@ -1,0 +1,260 @@
+/* ========================================
+   DRIVER QUERY - MODERN LIGHT THEME
+   ======================================== */
+
+.driver-query-container {
+    min-height: calc(100vh - 80px);
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    padding: 40px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.driver-query-container h1 {
+    font-size: 2rem;
+    color: #2d3436;
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+/* Form Styles */
+.query-form-container {
+    width: 100%;
+    max-width: 600px;
+}
+
+.query-form-card {
+    background: white;
+    padding: 40px;
+    border-radius: 16px;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+    margin-bottom: 30px;
+    animation: slideUp 0.5s ease-out;
+}
+
+.query-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.form-group label {
+    font-weight: 600;
+    color: #636e72;
+}
+
+.form-group textarea {
+    padding: 12px 15px;
+    border: 1px solid #dfe6e9;
+    border-radius: 8px;
+    font-size: 1rem;
+    background: #fdfdfd;
+    color: #2d3436;
+    font-family: inherit;
+    transition: all 0.2s;
+    min-height: 120px;
+}
+
+.form-group textarea:focus {
+    border-color: #6c5ce7;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.1);
+    background: white;
+}
+
+.submit-btn {
+    margin-top: 10px;
+    padding: 14px;
+    background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 15px rgba(108, 92, 231, 0.3);
+}
+
+.submit-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(108, 92, 231, 0.4);
+}
+
+.submit-btn:disabled {
+    background: #b2bec3;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.message {
+    margin-bottom: 20px;
+    padding: 12px;
+    border-radius: 8px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.message.success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.message.error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+/* History List */
+.query-history h3 {
+    color: #2d3436;
+    margin-bottom: 20px;
+    font-size: 1.4rem;
+}
+
+.query-card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+    margin-bottom: 15px;
+    border-left: 4px solid #dfe6e9;
+    transition: transform 0.2s;
+}
+
+.query-card:hover {
+    transform: translateX(5px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+.request-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.status {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.status-pending {
+    background: #fff3cd;
+    color: #856404;
+    border-left-color: #ffc107;
+}
+
+.status-resolved {
+    background: #d4edda;
+    color: #155724;
+    border-left-color: #28a745;
+}
+
+.request-details p {
+    margin: 5px 0;
+    color: #636e72;
+    font-size: 0.95rem;
+}
+
+.request-details strong {
+    color: #2d3436;
+}
+
+/* Admin List View */
+.leave-requests-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 20px;
+    width: 100%;
+    max-width: 1200px;
+}
+
+.request-actions {
+    display: flex;
+    margin-top: 15px;
+}
+
+.approve-btn {
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 1;
+    transition: background 0.2s;
+    background: #28a745;
+    color: white;
+}
+
+.approve-btn:hover {
+    background: #218838;
+}
+
+.no-requests {
+    text-align: center;
+    color: #636e72;
+    font-size: 1.2rem;
+    margin-top: 40px;
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Shared Back Button Style */
+.back-btn {
+    position: fixed;
+    top: 90px;
+    left: 20px;
+    background: white;
+    border: 1px solid #e1e8ef;
+    color: #2d3436;
+    padding: 10px;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.back-btn:hover {
+    background: #6c5ce7;
+    color: white;
+    transform: scale(1.1);
+}
+
+@media (max-width: 768px) {
+    .leave-requests-list {
+        grid-template-columns: 1fr;
+    }
+
+    .back-btn {
+        top: 20px;
+    }
+}

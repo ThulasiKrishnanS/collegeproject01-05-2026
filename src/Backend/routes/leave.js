@@ -1,0 +1,277 @@
+const express = require('express');
+const router = express.Router();
+const { sendEmail } = require('../utils/emailService');
+
+// Get all leave requests with driver details
+router.get('/getLeaveRequests', (req, res) => {
+  const connection = req.app.locals.connection;
+
+  const query = `
+    SELECT lr.id, lr.staffcode, d.staffname, lr.reason, lr.leave_date, lr.status, lr.submitted_at, d.vehicleid
+    FROM leave_requests lr
+    JOIN driver d ON lr.staffcode = d.staffcode
+    ORDER BY lr.submitted_at DESC
+  `;
+
+  connection.query(query, (err, results) => {
+    if (err) {
+      console.error('Error fetching leave requests:', err);
+      return res.status(500).json({ error: 'Failed to fetch leave requests' });
+    }
+    res.json(results);
+  });
+});
+
+// Submit a new leave request
+router.post('/submitLeaveRequest', (req, res) => {
+  const connection = req.app.locals.connection;
+  const { staffcode, reason, leaveDate, leave_type, num_days } = req.body;
+
+  if (!staffcode || !reason || !leaveDate || !leave_type) {
+    return res.status(400).json({ error: 'All fields are required: staffcode, reason, leaveDate, leave_type' });
+  }
+
+  const now = new Date();
+  const todayStr = now.toISOString().split('T')[0];
+  const leaveDateObj = new Date(leaveDate + 'T00:00:00');
+  const leaveDateStr = leaveDateObj.toISOString().split('T')[0];
+  const currentHour = now.getHours();
+
+  let status = 'pending';
+
+  // Backend validation
+  if (leaveDateStr === todayStr) { // Same day
+    if (leave_type === 'full' || leave_type === 'half_morning') {
+      if (currentHour >= 7) {
+        status = 'rejected';
+      }
+    } else if (leave_type === 'half_afternoon') {
+      if (currentHour >= 16) {
+        status = 'rejected';
+      }
+    }
+  } // >24hrs OK (pending)
+
+  const query = 'INSERT INTO leave_requests (staffcode, reason, leave_date, status) VALUES (?, ?, ?, ?)';
+  const values = [staffcode, reason, leaveDate, status];
+
+  connection.query(query, values, (err, result) => {
+    if (err) {
+      console.error('Error submitting leave request:', err);
+      return res.status(500).json({ error: 'Failed to submit leave request' });
+    }
+    const message = status === 'rejected' ? 'Leave request rejected due to time limit.' : 'Leave request submitted successfully';
+    res.json({ success: true, message, id: result.insertId, status });
+  });
+});
+
+// Approve or reject a leave request
+router.put('/approveLeaveRequest/:id', (req, res) => {
+  const connection = req.app.locals.connection;
+  const { id } = req.params;
+  const { status, tempDriverStaffCode, vehicleId, leaveDate, permanentDriverStaffCode, tempDriverEmail } = req.body;
+
+  if (!status || !['approved', 'rejected'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid status. Must be approved or rejected' });
+  }
+
+  connection.beginTransaction(err => {
+    if (err) {
+      console.error('Transaction Error:', err);
+      return res.status(500).json({ error: 'Transaction Error' });
+    }
+
+    const query = 'UPDATE leave_requests SET status = ? WHERE id = ?';
+    const values = [status, id];
+
+    connection.query(query, values, (err, result) => {
+      if (err) {
+        return connection.rollback(() => {
+          console.error('Error updating leave request:', err);
+          res.status(500).json({ error: 'Failed to update leave request' });
+        });
+      }
+
+      if (result.affectedRows === 0) {
+        return connection.rollback(() => {
+          res.status(404).json({ error: 'Leave request not found' });
+        });
+      }
+
+      if (status === 'approved' && tempDriverStaffCode) {
+        // Assign Temporary Driver
+        const assignQuery = 'INSERT INTO temp_driver_assignments (leave_request_id, permanent_driver_staffcode, temp_driver_staffcode, vehicle_id, assignment_date) VALUES (?, ?, ?, ?, ?)';
+        connection.query(assignQuery, [id, permanentDriverStaffCode, tempDriverStaffCode, vehicleId, leaveDate], (assignErr, assignResult) => {
+          if (assignErr) {
+            return connection.rollback(() => {
+              console.error('Error assigning temp driver:', assignErr);
+              res.status(500).json({ error: 'Failed to assign temporary driver' });
+            });
+          }
+
+          // Fetch temp driver name and email for notification
+          const driverQuery = 'SELECT email, staffname FROM driver WHERE staffcode = ?';
+          connection.query(driverQuery, [tempDriverStaffCode], (driverErr, driverResult) => {
+            if (driverErr || driverResult.length === 0) {
+              console.error('Error fetching temp driver details:', driverErr);
+            } else {
+              const tempDriver = driverResult[0];
+              const emailToSendTo = tempDriverEmail || tempDriver.email;
+
+              if (emailToSendTo) {
+                const subject = `Vehicle Assignment Notification - Vehicle ${vehicleId}`;
+                const text = `Hello ${tempDriver.staffname},\n\nYou have been assigned to Vehicle ${vehicleId} on ${new Date(leaveDate).toLocaleDateString()} as a replacement driver.`;
+                const html = `<p>Hello <strong>${tempDriver.staffname}</strong>,</p><p>You have been assigned to <strong>Vehicle ${vehicleId}</strong> on <strong>${new Date(leaveDate).toLocaleDateString()}</strong> as a replacement driver.</p>`;
+
+                sendEmail(emailToSendTo, subject, text, html);
+
+                // If a new email was provided and different from stored, update it
+                if (tempDriverEmail && tempDriverEmail !== tempDriver.email) {
+                  const updateEmailQuery = 'UPDATE driver SET email = ? WHERE staffcode = ?';
+                  connection.query(updateEmailQuery, [tempDriverEmail, tempDriverStaffCode], (updateErr) => {
+                    if (updateErr) console.error("Error updating temporary driver's email inline:", updateErr);
+                  });
+                }
+              } else {
+                console.warn("No email available to send notification to temporary driver.");
+              }
+            }
+
+            connection.commit(commitErr => {
+              if (commitErr) {
+                return connection.rollback(() => {
+                  console.error('Commit Error:', commitErr);
+                  res.status(500).json({ error: 'Commit Error' });
+                });
+              }
+              res.json({ success: true, message: `Leave request approved and temp driver assigned successfully` });
+            });
+          });
+        });
+      } else {
+        connection.commit(commitErr => {
+          if (commitErr) {
+            return connection.rollback(() => {
+              console.error('Commit Error:', commitErr);
+              res.status(500).json({ error: 'Commit Error' });
+            });
+          }
+          res.json({ success: true, message: `Leave request ${status} successfully` });
+        });
+      }
+    });
+  });
+});
+
+router.get('/getDriverLeaveRequests/:staffcode', (req, res) => {
+  const connection = req.app.locals.connection;
+  const { staffcode } = req.params;
+
+  const query = `
+    SELECT lr.id, lr.staffcode, d.staffname, lr.reason, lr.leave_date, lr.status, lr.submitted_at, d.vehicleid
+    FROM leave_requests lr
+    JOIN driver d ON lr.staffcode = d.staffcode
+    WHERE lr.staffcode = ?
+    ORDER BY lr.submitted_at DESC
+  `;
+
+  connection.query(query, [staffcode], (err, results) => {
+    if (err) {
+      console.error('Error fetching driver leave requests:', err);
+      return res.status(500).json({ error: 'Failed to fetch leave requests' });
+    }
+    res.json(results);
+  });
+});
+
+// Get all driver queries with driver details
+router.get('/getDriverQueries', (req, res) => {
+  const connection = req.app.locals.connection;
+
+  const query = `
+    SELECT dq.id, dq.staffcode, d.staffname, dq.query_text, dq.status, dq.submitted_at, d.vehicleid
+    FROM driver_queries dq
+    JOIN driver d ON dq.staffcode = d.staffcode
+    ORDER BY dq.submitted_at DESC
+  `;
+
+  connection.query(query, (err, results) => {
+    if (err) {
+      console.error('Error fetching driver queries:', err);
+      return res.status(500).json({ error: 'Failed to fetch driver queries' });
+    }
+    res.json(results);
+  });
+});
+
+// Submit a new driver query
+router.post('/submitDriverQuery', (req, res) => {
+  const connection = req.app.locals.connection;
+  const { staffcode, queryText } = req.body;
+
+  if (!staffcode || !queryText) {
+    return res.status(400).json({ error: 'All fields are required' });
+  }
+
+  const query = 'INSERT INTO driver_queries (staffcode, query_text) VALUES (?, ?)';
+  const values = [staffcode, queryText];
+
+  connection.query(query, values, (err, result) => {
+    if (err) {
+      console.error('Error submitting driver query:', err);
+      return res.status(500).json({ error: 'Failed to submit driver query' });
+    }
+    res.json({ success: true, message: 'Driver query submitted successfully', id: result.insertId });
+  });
+});
+
+// Update driver query status
+router.put('/updateDriverQueryStatus/:id', (req, res) => {
+  const connection = req.app.locals.connection;
+  const { id } = req.params;
+  const { status } = req.body;
+
+  if (!status || !['resolved', 'pending'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid status. Must be resolved or pending' });
+  }
+
+  const query = 'UPDATE driver_queries SET status = ? WHERE id = ?';
+  const values = [status, id];
+
+  connection.query(query, values, (err, result) => {
+    if (err) {
+      console.error('Error updating driver query:', err);
+      return res.status(500).json({ error: 'Failed to update driver query' });
+    }
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Driver query not found' });
+    }
+
+    res.json({ success: true, message: `Driver query ${status} successfully` });
+  });
+});
+
+router.get('/getDriverQueriesByStaffcode/:staffcode', (req, res) => {
+  const connection = req.app.locals.connection;
+  const { staffcode } = req.params;
+
+  const query = `
+    SELECT dq.id, dq.staffcode, d.staffname, dq.query_text, dq.status, dq.submitted_at, d.vehicleid
+    FROM driver_queries dq
+    JOIN driver d ON dq.staffcode = d.staffcode
+    WHERE dq.staffcode = ?
+    ORDER BY dq.submitted_at DESC
+  `;
+
+  connection.query(query, [staffcode], (err, results) => {
+    if (err) {
+      console.error('Error fetching driver queries:', err);
+      console.error('Detailed error:', err.sqlMessage || err.message || err);
+      return res.status(500).json({ error: 'Failed to fetch driver queries' });
+    }
+    res.json(results);
+  });
+});
+
+module.exports = router;
