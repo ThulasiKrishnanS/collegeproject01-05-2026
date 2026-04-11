@@ -192,11 +192,13 @@
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-lg);
     margin-top: var(--space-6);
+    -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
 }
 
 /* Modern Table */
 .view-vehicle-table {
     width: 100%;
+    min-width: 1200px; /* Ensure minimum width for proper scrolling */
     border-collapse: separate;
     border-spacing: 0;
     font-size: var(--text-base);
@@ -302,6 +304,10 @@
     .view-filter-container {
         gap: var(--space-3);
     }
+
+    .view-vehicle-table-container {
+        margin-top: var(--space-4);
+    }
 }
 
 @media (max-width: 768px) {
@@ -316,18 +322,27 @@
     .view-filter-item select,
     .view-filter-item input {
         width: 100%;
+        max-width: 200px;
     }
 
     .view-search-button {
         width: 100%;
+        max-width: 200px;
     }
 
     .view-vehicle-table {
         font-size: var(--text-sm);
+        min-width: 1000px; /* Adjusted for mobile */
     }
 
     .view-vehicle-table th,
     .view-vehicle-table td {
-        padding: var(--space-3);
+        padding: var(--space-2);
+        white-space: nowrap;
+    }
+
+    .view-vehicle-table-container {
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
     }
 }

@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS traveller (
     name VARCHAR(255) NOT NULL,
     rollno VARCHAR(50) NOT NULL,
     role VARCHAR(100),
+    year VARCHAR(50),
     branch VARCHAR(100),
     doorno VARCHAR(50),
     street VARCHAR(255),

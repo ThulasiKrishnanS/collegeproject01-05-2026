@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import * as XLSX from 'xlsx';
 import "../../styles/ViewTraveller.css";
 import { exportToExcel } from "../ReportGenerator";
 import EditTraveller from "./EditTraveller";
@@ -13,13 +14,14 @@ const ViewTraveller = () => {
   const [pickupPoint, setPickupPoint] = useState("");
   const [routes, setRoutes] = useState([]);
   const [editingTraveller, setEditingTraveller] = useState(null);
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [importFile, setImportFile] = useState(null);
 
   useEffect(() => {
     axios.get("http://localhost:5000/getTraveller")
       .then(res => {
         console.log("Fetched data:", res.data);
         setTravellerData(res.data);
-        setFilteredData(res.data);
       })
       .catch(err => {
         console.error("Error fetching traveller data:", err);
@@ -34,17 +36,25 @@ const ViewTraveller = () => {
       });
   }, []);
 
-  const handleSearch = () => {
+  useEffect(() => {
+    let data = travellerData;
+    if (selectedCategory !== "all") {
+      if (selectedCategory === "staff") {
+        data = data.filter(item => item.role && item.role.toLowerCase() === "staff");
+      } else {
+        data = data.filter(item => item.year && item.year.toLowerCase() === selectedCategory.toLowerCase());
+      }
+    }
     const selectedRoute = routes.find(route => route.routename === routeName);
     const selectedRouteId = selectedRoute ? selectedRoute.routeid : "";
-    const result = travellerData.filter(item =>
+    const result = data.filter(item =>
       (rollNumber === "" || item.rollno === rollNumber) &&
       (routeName === "" || item.routeid === selectedRouteId) &&
       (place === "" || item.place === place) &&
       (pickupPoint === "" || item.point === pickupPoint)
     );
     setFilteredData(result);
-  };
+  }, [travellerData, selectedCategory, rollNumber, routeName, place, pickupPoint, routes]);
 
   const handleEdit = (traveller) => {
     setEditingTraveller(traveller);
@@ -83,6 +93,34 @@ const ViewTraveller = () => {
 
   const handleCancelEdit = () => {
     setEditingTraveller(null);
+  };
+
+  const handleImport = async () => {
+    if (!importFile) {
+      alert("Please select a file to import");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+      try {
+        await axios.post("http://localhost:5000/importTravellers", jsonData);
+        alert("Data imported successfully");
+        // Refresh data
+        const response = await axios.get("http://localhost:5000/getTraveller");
+        setTravellerData(response.data);
+      } catch (error) {
+        console.error("Error importing data:", error);
+        alert("Failed to import data");
+      }
+    };
+    reader.readAsArrayBuffer(importFile);
   };
 
   const rollNumberOptions = [...new Set(travellerData.map(t => t.rollno))];
@@ -136,31 +174,55 @@ const ViewTraveller = () => {
               ))}
             </select>
           </div>
+        </div>
 
-          <button className="view-search-button" onClick={handleSearch}>SEARCH</button>
+        <div className="category-buttons" style={{ margin: "10px 0", display: "flex", gap: "10px" }}>
+          <button className={`category-button ${selectedCategory === "all" ? "active" : ""}`} onClick={() => setSelectedCategory("all")}>All</button>
+          <button className={`category-button ${selectedCategory === "1styear" ? "active" : ""}`} onClick={() => setSelectedCategory("1styear")}>1st Year</button>
+          <button className={`category-button ${selectedCategory === "2ndyear" ? "active" : ""}`} onClick={() => setSelectedCategory("2ndyear")}>2nd Year</button>
+          <button className={`category-button ${selectedCategory === "3rdyear" ? "active" : ""}`} onClick={() => setSelectedCategory("3rdyear")}>3rd Year</button>
+          <button className={`category-button ${selectedCategory === "4thyear" ? "active" : ""}`} onClick={() => setSelectedCategory("4thyear")}>4th Year</button>
+          <button className={`category-button ${selectedCategory === "staff" ? "active" : ""}`} onClick={() => setSelectedCategory("staff")}>Staff</button>
         </div>
 
         <div style={{ textAlign: "right", margin: "10px 0" }}>
           <button
             className="report-button"
-            onClick={() => exportToExcel(filteredData, "Traveller_Report")}
+            onClick={() => {
+              const reportData = filteredData.map(traveller => ({
+                Regno: traveller.rollno,
+                Name: traveller.name,
+                Dept: traveller.branch,
+                Year: traveller.year,
+                Stage: traveller.point,
+              }));
+              exportToExcel(reportData, "Traveller_Report");
+            }}
           >
             Generate Report
+          </button>
+        </div>
+
+        <div style={{ textAlign: "right", margin: "10px 0", display: "flex", gap: "10px", alignItems: "center" }}>
+          <input
+            type="file"
+            accept=".xlsx,.xls"
+            onChange={(e) => setImportFile(e.target.files[0])}
+            style={{ marginRight: "10px" }}
+          />
+          <button className="report-button" onClick={handleImport}>
+            Import Data
           </button>
         </div>
 
         <table className="view-traveller-table">
           <thead>
             <tr>
-              <th>Roll Number</th>
+              <th>Regno</th>
               <th>Name</th>
-              <th>Role</th>
-              <th>Branch</th>
-              <th>Door No</th>
-              <th>Street</th>
-              <th>Place</th>
-              <th>Route ID</th>
-              <th>Pickup Point</th>
+              <th>Dept</th>
+              <th>Year</th>
+              <th>Stage</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -170,12 +232,8 @@ const ViewTraveller = () => {
                 <tr key={index}>
                   <td>{traveller.rollno}</td>
                   <td>{traveller.name}</td>
-                  <td>{traveller.role}</td>
                   <td>{traveller.branch}</td>
-                  <td>{traveller.doorno}</td>
-                  <td>{traveller.street}</td>
-                  <td>{traveller.place}</td>
-                  <td>{traveller.routeid}</td>
+                  <td>{traveller.year}</td>
                   <td>{traveller.point}</td>
                   <td>
                     <button onClick={() => handleEdit(traveller)} style={{ marginRight: '5px' }}>Edit</button>
@@ -185,7 +243,7 @@ const ViewTraveller = () => {
               ))
             ) : (
               <tr>
-                <td colSpan="10">No Data Found</td>
+                <td colSpan="6">No Data Found</td>
               </tr>
             )}
           </tbody>

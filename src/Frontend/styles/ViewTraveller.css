@@ -119,6 +119,39 @@
   box-shadow: var(--shadow-xl);
 }
 
+.category-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.category-button {
+  padding: 16px 22px;
+  min-width: 160px;
+  width: 160px;
+  border: 2px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f7fafc;
+  color: #2d3748;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.category-button:hover,
+.category-button.active {
+  border-color: #667eea;
+  background: #eef2ff;
+  color: #1e40af;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+
 .view-traveller-table {
   width: 100%;
   border-collapse: separate;

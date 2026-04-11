@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { FaPen, FaCalendar, FaHistory, FaSortNumericDown, FaArrowLeft } from 'react-icons/fa';
+import DriverPageHeader from '../components/DriverPageHeader';
 import { API_URL } from '../../Frontend/config';
 import '../styles/LeaveRequest.css';
 
@@ -77,31 +78,48 @@ const handleInputChange = (e) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setValidationError('');
+    setMessage('');
+
     const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
-    const leaveDateObj = new Date(formData.leaveDate + 'T00:00:00');
-    const leaveDateStr = leaveDateObj.toISOString().split('T')[0];
+    const todayStr = now.toLocaleDateString('en-CA');
+    const leaveDateStr = formData.leaveDate;
     const currentHour = now.getHours();
 
-    // Check if same day
+    console.log('Leave request validation:', {
+      currentTime: now.toLocaleString(),
+      todayStr,
+      selectedDate: formData.leaveDate,
+      leaveDateStr,
+      isSameDay: leaveDateStr === todayStr,
+      leaveType,
+      currentHour
+    });
+
+    // Check if same day - time restrictions apply only for today's leave
     if (leaveDateStr === todayStr) {
+      const currentMinutes = now.getHours() * 60 + now.getMinutes(); // Convert to minutes for precise comparison
+      console.log('Same day leave request:', { leaveDateStr, todayStr, currentHour: now.getHours(), currentMinutes, leaveType });
+
       if (leaveType === 'full' || leaveType === 'half_morning') {
-        if (currentHour >= 7) {
-          setValidationError('Full day or morning half leave can only be requested before 7:00 AM on the day.');
-          setSubmitLoading(false);
-          return;
+        // Morning leave must be requested before 7:00 AM
+        if (currentMinutes >= 7 * 60) {
+          console.log('Blocking morning leave request - too late');
+          setValidationError('Full day or morning half leave can only be requested before 7:00 AM on the same day. Leave request cannot be submitted.');
+          return; // Explicitly prevent submission
         }
       } else if (leaveType === 'half_afternoon') {
-        if (currentHour >= 16) {
-          setValidationError('Afternoon half day leave can only be requested before 4:00 PM.');
-          setSubmitLoading(false);
-          return;
+        // Afternoon leave must be requested before 3:00 PM
+        if (currentMinutes >= 15 * 60) {
+          console.log('Blocking afternoon leave request - too late');
+          setValidationError('Afternoon half day leave can only be requested before 3:00 PM on the same day. Leave request cannot be submitted.');
+          return; // Explicitly prevent submission
         }
       }
-    } // For >24hrs OK, <24hrs not handled here (assume OK or add)
+    }
+    // Future dates have no time restrictions
+    console.log('Allowing leave request - either future date or within time limits');
 
     setSubmitLoading(true);
-    setMessage('');
 
     try {
       const vehicleId = localStorage.getItem('vehicleId');
@@ -153,6 +171,7 @@ const handleInputChange = (e) => {
         <FaArrowLeft />
       </button>
       <h1>{isDriver ? 'Submit Leave Request' : 'Leave Requests Management'}</h1>
+      <DriverPageHeader />
 
       {isDriver ? (
         <div className="leave-form-container">
@@ -226,7 +245,7 @@ const handleInputChange = (e) => {
               <button
                 type="submit"
                 className="submit-btn"
-                disabled={submitLoading}
+                disabled={submitLoading || !!validationError}
               >
                 {submitLoading ? 'Submitting...' : 'Submit Leave Request'}
               </button>

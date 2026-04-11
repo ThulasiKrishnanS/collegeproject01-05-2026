@@ -129,40 +129,32 @@ const Home = () => {
     }
   };
 
-  const handleDashboardCardClick = async (type) => {
-    setSelectedType(type);
-    try {
-      let data;
-      switch (type) {
-        case 'vehicles':
-          const vehicleRes = await axios.get(`${API_URL}/getVehicle`);
-          data = vehicleRes.data;
-          break;
-        case 'routes':
-          const routeRes = await axios.get(`${API_URL}/getRoute`);
-          data = routeRes.data;
-          break;
-        case 'travellers':
-          const travellerRes = await axios.get(`${API_URL}/getTraveller`);
-          data = travellerRes.data;
-          break;
-        case 'drivers':
-          const driverRes = await axios.get("http://localhost:5000/getdrivers");
-          data = driverRes.data;
-          break;
-        case 'stages':
-          const stageRes = await axios.get("http://localhost:5000/getStage");
-          data = stageRes.data;
-          break;
-        default:
-          return;
-      }
-      setGalleryData(data);
-    } catch (error) {
-      console.error(`Failed to fetch ${type}:`, error);
+  const handleDashboardCardClick = (type) => {
+    setSelectedType(null);
+    setGalleryData([]);
+    setShowDetailsModal(false);
+    setSelectedItem(null);
+
+    switch (type) {
+      case 'vehicles':
+        setSelectedComponent(<ViewVehicle />);
+        break;
+      case 'routes':
+        setSelectedComponent(<ViewRoute />);
+        break;
+      case 'travellers':
+        setSelectedComponent(<ViewTraveller />);
+        break;
+      case 'drivers':
+        setSelectedComponent(<ViewDriver />);
+        break;
+      case 'stages':
+        setSelectedComponent(<ViewStage />);
+        break;
+      default:
+        return;
     }
   };
-
 
   const handleGalleryItemClick = (item) => {
     setSelectedItem(item);
@@ -172,6 +164,9 @@ const Home = () => {
   const handleBackToDashboard = () => {
     setSelectedType(null);
     setGalleryData([]);
+    setSelectedComponent(null);
+    setShowDetailsModal(false);
+    setSelectedItem(null);
   };
 
   const renderGridImage = (item, type) => {

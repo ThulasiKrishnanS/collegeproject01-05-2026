@@ -159,7 +159,8 @@ const BusLocation = () => {
             >
               <Popup>
                 <div>
-                  <strong>Vehicle: {location.registrationno}</strong><br />
+                  <strong>Bus No: {location.vehicleid}</strong><br />
+                  <strong>Vehicle:</strong> {location.registrationno || 'N/A'}<br />
                   Driver: {location.drivername || 'Not assigned'}<br />
                   Speed: {location.speed ? `${location.speed} km/h` : 'N/A'}<br />
                   Last Updated: {new Date(location.timestamp).toLocaleString()}
@@ -202,7 +203,7 @@ const BusLocation = () => {
           <ul>
             {locations.map((location) => (
               <li key={location.vehicleid}>
-                <strong>{location.registrationno}</strong> - Driver: {location.drivername || 'N/A'} - Speed: {location.speed || 'N/A'} km/h
+                <strong>Bus No: {location.vehicleid}</strong> - {location.registrationno ? `Reg No: ${location.registrationno}` : 'Reg No: N/A'} - Driver: {location.drivername || 'N/A'} - Speed: {location.speed || 'N/A'} km/h
               </li>
             ))}
           </ul>

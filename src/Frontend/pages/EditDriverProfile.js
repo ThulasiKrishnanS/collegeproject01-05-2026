@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { FaUser, FaPhone, FaHome, FaMapMarkerAlt, FaCity, FaMap, FaMapPin, FaCamera, FaArrowLeft } from 'react-icons/fa';
+import DriverPageHeader from '../components/DriverPageHeader';
 import { API_URL } from '../../Frontend/config';
 import '../styles/EditDriverProfile.css';
 
@@ -124,6 +125,7 @@ const EditDriverProfile = () => {
       </button>
       <div className="edit-form-card">
         <h1>Edit Driver Profile</h1>
+        <DriverPageHeader />
         <form onSubmit={handleSubmit} className="edit-driver-form">
 
           <div className="form-group">

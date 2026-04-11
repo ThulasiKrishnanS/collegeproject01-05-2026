@@ -170,7 +170,8 @@ const handleDelete = async (vehicleId) => {
           </button>
         </div>
 
-        <table className="view-vehicle-table">
+        <div className="view-vehicle-table-container">
+          <table className="view-vehicle-table">
           <thead>
             <tr>
               <th>SNO</th>
@@ -255,6 +256,7 @@ const handleDelete = async (vehicleId) => {
             )}
           </tbody>
         </table>
+        </div>
 
         {showEditModal && (
           <div style={{

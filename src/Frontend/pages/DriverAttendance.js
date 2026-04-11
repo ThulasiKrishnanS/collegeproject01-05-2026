@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { FaCalendarAlt, FaUsers, FaArrowLeft } from 'react-icons/fa';
+import DriverPageHeader from '../components/DriverPageHeader';
 import { API_URL } from '../../Frontend/config';
 import '../styles/DriverAttendance.css';
 
@@ -84,9 +85,9 @@ const DriverAttendance = () => {
       <button className="back-btn" onClick={() => navigate(-1)}>
         <FaArrowLeft />
       </button>
+      <h1>Student Attendance Count</h1>
+      <DriverPageHeader />
       <div className="attendance-card">
-        <h1>Student Attendance Count</h1>
-
         <form onSubmit={handleSubmit} className="attendance-form">
           <div className="form-group">
             <label htmlFor="date"><FaCalendarAlt /> Date:</label>

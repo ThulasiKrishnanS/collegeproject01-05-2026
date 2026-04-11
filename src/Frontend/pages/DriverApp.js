@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import io from 'socket.io-client';
+import DriverPageHeader from '../components/DriverPageHeader';
 import '../styles/DriverApp.css';
 
 const DriverApp = () => {
@@ -151,6 +152,7 @@ const DriverApp = () => {
   return (
 <div className="driver-app-container">
       <h2>Driver Location Sharing</h2>
+      <DriverPageHeader />
       
       {!driverInfo && (
         <div className="app-login-section">

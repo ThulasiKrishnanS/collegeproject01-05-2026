@@ -36,6 +36,20 @@
   font-weight: 700;
 }
 
+.driver-clock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  color: #4a5568;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.driver-clock span {
+  display: block;
+}
+
 .driver-avatar {
   width: 60px;
   height: 60px;

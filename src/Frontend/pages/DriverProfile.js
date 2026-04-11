@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { FaIdCard, FaPhone, FaMapMarkerAlt, FaBus, FaHashtag, FaUser, FaArrowLeft } from 'react-icons/fa';
+import DriverPageHeader from '../components/DriverPageHeader';
 import '../styles/DriverProfile.css';
 
 const DriverProfile = ({ isDashboard = false }) => {
@@ -48,16 +49,8 @@ const DriverProfile = ({ isDashboard = false }) => {
                 <button className="back-btn" onClick={() => navigate(-1)}>
                     <FaArrowLeft />
                 </button>
-                {!isDashboard && (
-                    <div className="profile-header">
-                        <h1>Driver Profile</h1>
-                        <div className="header-buttons">
-                            <button onClick={() => navigate('/edit-driver-profile')} className="edit-btn">
-                                Edit Profile
-                            </button>
-                        </div>
-                    </div>
-                )}
+                <h1>Driver Profile</h1>
+                <DriverPageHeader />
 
                 <div className="profile-content-grid">
 

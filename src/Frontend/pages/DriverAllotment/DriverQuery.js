@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import DriverPageHeader from '../../components/DriverPageHeader';
 import "../../styles/DriverQuery.css";
 import { FaArrowLeft } from "react-icons/fa";
 
@@ -114,6 +115,7 @@ const DriverQuery = () => {
         <FaArrowLeft />
       </button>
       <h1>{isDriver ? 'Submit Query' : 'Driver Queries Management'}</h1>
+      <DriverPageHeader />
 
       {isDriver ? (
         // Driver View - Form to submit query

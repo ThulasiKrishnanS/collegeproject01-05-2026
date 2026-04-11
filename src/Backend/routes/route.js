@@ -212,7 +212,7 @@ router.post('/addDriver', upload.single('photo'), (req, res) => {
 });
 
 router.post('/addTraveller', (req, res) => {
-    const { name, rollno, role, branch, doorno, street, place, point, routeid } = req.body;
+    const { name, rollno, role, year, branch, doorno, street, place, point, routeid } = req.body;
 
     // Input validation
     if (!name || !rollno) {
@@ -223,9 +223,9 @@ router.post('/addTraveller', (req, res) => {
     }
 
     const connection = req.app.locals.connection;
-    const query = 'INSERT INTO traveller (name, rollno, role, branch, doorno, street, place, point, routeid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+    const query = 'INSERT INTO traveller (name, rollno, role, year, branch, doorno, street, place, point, routeid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 
-    connection.query(query, [name, rollno, role, branch, doorno, street, place, point, routeid], (err, results) => {
+    connection.query(query, [name, rollno, role, year, branch, doorno, street, place, point, routeid], (err, results) => {
         if (err) {
             console.error('Database error:', err);
             if (err.code === 'ER_DUP_ENTRY') {
@@ -775,10 +775,10 @@ router.delete('/deleteDriver/:staffcode', (req, res) => {
 
 router.put('/updateTraveller/:rollno', (req, res) => {
     const { rollno } = req.params;
-    const { name, role, branch, doorno, street, place, point, routeid } = req.body;
+    const { name, role, year, branch, doorno, street, place, point, routeid } = req.body;
 
     // Input validation
-    if (!name || !role || !branch || !doorno || !street || !place || !point || !routeid) {
+    if (!name || !role || !year || !branch || !doorno || !street || !place || !point || !routeid) {
         return res.status(400).json({
             success: false,
             message: 'All fields are required'
@@ -786,9 +786,9 @@ router.put('/updateTraveller/:rollno', (req, res) => {
     }
 
     const connection = req.app.locals.connection;
-    const query = 'UPDATE traveller SET name = ?, role = ?, branch = ?, doorno = ?, street = ?, place = ?, point = ?, routeid = ? WHERE rollno = ?';
+    const query = 'UPDATE traveller SET name = ?, role = ?, year = ?, branch = ?, doorno = ?, street = ?, place = ?, point = ?, routeid = ? WHERE rollno = ?';
 
-    connection.query(query, [name, role, branch, doorno, street, place, point, routeid, rollno], (err, results) => {
+    connection.query(query, [name, role, year, branch, doorno, street, place, point, routeid, rollno], (err, results) => {
         if (err) {
             console.error('Database error:', err);
             return res.status(500).json({
@@ -1133,6 +1133,61 @@ router.get('/getTraveller', (req, res) => {
         }
 
         return res.json(results);
+    });
+});
+
+router.post('/importTravellers', (req, res) => {
+    const connection = req.app.locals.connection;
+    const travellers = req.body;
+
+    if (!Array.isArray(travellers) || travellers.length === 0) {
+        return res.status(400).json({
+            success: false,
+            message: 'Invalid data format. Expected an array of travellers.'
+        });
+    }
+
+    const query = `
+        INSERT INTO traveller (rollno, name, role, year, branch, doorno, street, place, routeid, point)
+        VALUES ?
+        ON DUPLICATE KEY UPDATE
+        name = VALUES(name),
+        role = VALUES(role),
+        year = VALUES(year),
+        branch = VALUES(branch),
+        doorno = VALUES(doorno),
+        street = VALUES(street),
+        place = VALUES(place),
+        routeid = VALUES(routeid),
+        point = VALUES(point)
+    `;
+
+    const values = travellers.map(t => [
+        t.rollno || t.RollNo || t.roll_no || t.RegNo || t["Reg No"] || t["reg no"] || t["student reg no"] || t["Student Reg No"],
+        t.name || t.Name || t["Student Name"] || t["student name"],
+        t.role || t.Role,
+        t.year || t.Year || t.year,
+        t.branch || t.Branch || t.department || t.Department || t.dept || t.Dept,
+        t.doorno || t.DoorNo || t.door_no,
+        t.street || t.Street,
+        t.place || t.Place,
+        t.routeid || t.RouteID || t.route_id || t["allocated bus no"] || t["Allocated Bus No"] || t.allocatedBusNo || t.allocated_bus_no || t.busno || t.BusNo || t["Bus No"] || t["bus no"],
+        t.point || t.Point || t.stage || t.Stage
+    ]);
+
+    connection.query(query, [values], (err, results) => {
+        if (err) {
+            console.error('Database error:', err);
+            return res.status(500).json({
+                success: false,
+                message: 'Database error during import'
+            });
+        }
+
+        return res.json({
+            success: true,
+            message: `Successfully imported ${results.affectedRows} traveller records`
+        });
     });
 });
 

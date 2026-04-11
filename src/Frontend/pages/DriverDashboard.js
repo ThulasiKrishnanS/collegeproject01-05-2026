@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { FaUser, FaUserEdit, FaClipboardList, FaCalendarAlt, FaQuestionCircle, FaSignOutAlt } from 'react-icons/fa';
+import DriverPageHeader from '../components/DriverPageHeader';
 import '../styles/DriverDashboard.css';
 
 const DriverDashboard = () => {
@@ -44,10 +45,12 @@ return (
     <div className="driver-dashboard-container">
       <div className="driver-header">
         <div className="driver-header-content">
-{driverData && driverData.imageUrl && driverData.imageUrl.length > 100 && (
+          {driverData && driverData.imageUrl && driverData.imageUrl.length > 100 && (
             <img src={driverData.imageUrl} alt="Driver" className="driver-avatar" />
           )}
-          <h1>Driver Dashboard</h1>
+          <div>
+            <h1>Driver Dashboard</h1>
+          </div>
         </div>
         <button className="logout-btn" onClick={() => {
           localStorage.removeItem('vehicleId');
@@ -58,6 +61,8 @@ return (
           <FaSignOutAlt /> Logout
         </button>
       </div>
+
+      <DriverPageHeader />
 
       <div className="blog-container">
         <div className="blog-card" onClick={() => navigate('/driver-profile')}>

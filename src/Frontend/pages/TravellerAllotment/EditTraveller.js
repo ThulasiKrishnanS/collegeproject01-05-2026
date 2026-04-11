@@ -6,6 +6,7 @@ const EditTraveller = ({ traveller, onSave, onCancel }) => {
     name: traveller.name || "",
     rollno: traveller.rollno || "",
     role: traveller.role || "",
+    year: traveller.year || "",
     branch: traveller.branch || "",
     doorno: traveller.doorno || "",
     street: traveller.street || "",
@@ -91,6 +92,22 @@ const EditTraveller = ({ traveller, onSave, onCancel }) => {
               <option value="">Select Role</option>
               <option value="Student">Student</option>
               <option value="Staff">Staff</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Year</label>
+            <select
+              name="year"
+              value={formData.year}
+              onChange={handleChange}
+              required
+            >
+              <option value="">Select Year</option>
+              <option value="1styear">1st Year</option>
+              <option value="2ndyear">2nd Year</option>
+              <option value="3rdyear">3rd Year</option>
+              <option value="4thyear">4th Year</option>
+              <option value="staff">Staff</option>
             </select>
           </div>
           <div className="form-group">
