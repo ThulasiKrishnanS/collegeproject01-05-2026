@@ -167,6 +167,57 @@
   animation: slideInUp 0.6s ease-out;
 }
 
+.traveller-form-grid-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.traveller-header-block {
+  text-align: center;
+}
+
+.traveller-subtitle {
+  margin: 0;
+  color: #4a5568;
+  font-size: 15px;
+}
+
+.traveller-import-card {
+  padding: 24px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.08), rgba(118, 75, 162, 0.08));
+  border: 1px solid rgba(102, 126, 234, 0.15);
+}
+
+.traveller-import-card h3 {
+  margin: 0 0 10px;
+  color: #2d3748;
+}
+
+.traveller-import-card p {
+  margin: 0 0 16px;
+  color: #4a5568;
+  line-height: 1.6;
+}
+
+.traveller-import-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.traveller-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.traveller-form-group-full {
+  grid-column: 1 / -1;
+}
+
 .traveller-title {
   font-size: 28px;
   font-weight: 700;
@@ -246,6 +297,11 @@
   width: 100%;
 }
 
+.traveller-secondary-button {
+  width: auto;
+  min-width: 180px;
+}
+
 .traveller-submit-button::before {
   content: '';
   position: absolute;
@@ -311,6 +367,23 @@
 }
 
 @media (max-width: 768px) {
+  .traveller-form {
+    padding: 35px 25px;
+  }
+
+  .traveller-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .traveller-import-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .traveller-secondary-button {
+    width: 100%;
+  }
+
   .add-traveller-form-container {
     padding: 35px 25px;
     border-radius: 12px;

@@ -1,196 +1,196 @@
-/* ========================================
-   DRIVER ATTENDANCE - MODERN LIGHT THEME
-   ======================================== */
-
 .attendance-container {
-    min-height: calc(100vh - 80px);
-    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-    padding: 40px 20px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+  min-height: 100vh;
+  padding: 32px 20px 48px;
+  background: linear-gradient(180deg, rgba(243, 247, 251, 0.88), rgba(232, 238, 245, 0.92));
 }
 
-.attendance-card {
-    background: white;
-    width: 100%;
-    max-width: 500px;
-    padding: 40px;
-    border-radius: 16px;
-    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
-    animation: slideUp 0.5s ease-out;
-    text-align: center;
+.attendance-shell {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.attendance-card h1 {
-    font-size: 1.8rem;
-    color: #2d3436;
-    margin-bottom: 30px;
-    position: relative;
-    padding-bottom: 15px;
-}
-
-.attendance-card h1::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 60px;
-    height: 4px;
-    background: #6c5ce7;
-    border-radius: 2px;
-}
-
-.attendance-form {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-}
-
-.form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    text-align: left;
-}
-
-.form-group label {
-    font-weight: 600;
-    color: #636e72;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.form-group label svg {
-    color: #6c5ce7;
-}
-
-.form-group input {
-    padding: 12px 15px;
-    border: 1px solid #dfe6e9;
-    border-radius: 8px;
-    font-size: 1rem;
-    background: #fdfdfd;
-    color: #2d3436;
-    transition: all 0.2s;
-}
-
-.form-group input:focus {
-    border-color: #6c5ce7;
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.1);
-    background: white;
-}
-
-.submit-btn {
-    margin-top: 10px;
-    padding: 14px;
-    background: linear-gradient(135deg, #6c5ce7, #a29bfe);
-    color: white;
-    border: none;
-    border-radius: 8px;
-    font-size: 1.1rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 4px 15px rgba(108, 92, 231, 0.3);
-}
-
-.submit-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(108, 92, 231, 0.4);
-}
-
-.submit-btn:disabled {
-    background: #b2bec3;
-    cursor: not-allowed;
-    transform: none;
-    box-shadow: none;
-}
-
-.message {
-    margin-top: 20px;
-    padding: 12px;
-    border-radius: 8px;
-    font-weight: 600;
-}
-
-.message.success {
-    background: #d4edda;
-    color: #155724;
-    border: 1px solid #c3e6cb;
-}
-
-.message.error {
-    background: #f8d7da;
-    color: #721c24;
-    border: 1px solid #f5c6cb;
-}
-
-.info-section {
-    margin-top: 30px;
-    padding-top: 20px;
-    border-top: 1px dashed #dfe6e9;
-    text-align: left;
-}
-
-.info-section p {
-    margin: 8px 0;
-    color: #636e72;
-    font-size: 0.9rem;
-    display: flex;
-    justify-content: space-between;
-}
-
-.info-section strong {
-    color: #2d3436;
-}
-
-@keyframes slideUp {
-    from {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* Shared Back Button Style */
 .back-btn {
-    position: fixed;
-    top: 90px;
-    left: 20px;
-    background: white;
-    border: 1px solid #e1e8ef;
-    color: #2d3436;
-    padding: 10px;
-    border-radius: 50%;
-    cursor: pointer;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.2s;
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #d4e0ea;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #143e66;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(11, 30, 52, 0.1);
+  z-index: 5;
 }
 
 .back-btn:hover {
-    background: #6c5ce7;
-    color: white;
-    transform: scale(1.1);
+  background: #f3f8fc;
 }
 
-@media (max-width: 480px) {
-    .attendance-card {
-        padding: 20px;
-    }
+.attendance-page-header {
+  padding: 24px 26px;
+  border: 1px solid rgba(9, 31, 55, 0.08);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 18px 40px rgba(11, 30, 52, 0.08);
+}
 
-    .back-btn {
-        top: 20px;
-    }
+.attendance-eyebrow {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #2c648f;
+}
+
+.attendance-page-header h1 {
+  margin: 0 0 10px;
+  color: #10243a;
+  font-size: clamp(1.45rem, 2.2vw, 2rem);
+}
+
+.attendance-page-header p:last-child {
+  margin: 0;
+  color: #5a6d80;
+  line-height: 1.7;
+}
+
+.attendance-card {
+  width: 100%;
+  padding: 28px;
+  border-radius: 22px;
+  border: 1px solid rgba(9, 31, 55, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 40px rgba(11, 30, 52, 0.08);
+}
+
+.attendance-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  font-weight: 700;
+  color: #314b64;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-group label svg {
+  color: #2c648f;
+}
+
+.form-group input {
+  padding: 14px 16px;
+  border: 1px solid #cad8e5;
+  border-radius: 14px;
+  background: #fbfdff;
+  color: #10243a;
+  font-size: 0.96rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.form-group input:focus {
+  outline: none;
+  border-color: #2c648f;
+  box-shadow: 0 0 0 4px rgba(44, 100, 143, 0.12);
+  background: #ffffff;
+}
+
+.submit-btn {
+  margin-top: 6px;
+  padding: 15px 18px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #10385d, #1d6a9a);
+  color: #ffffff;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.submit-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 16px 30px rgba(16, 56, 93, 0.22);
+}
+
+.submit-btn:disabled {
+  background: #9aaaba;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.message {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.message.success {
+  background: #edf8f0;
+  color: #21643a;
+  border: 1px solid #cfe8d6;
+}
+
+.message.error {
+  background: #fff1f1;
+  color: #b42318;
+  border: 1px solid #f2caca;
+}
+
+.info-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #e4edf4;
+}
+
+.info-section p {
+  margin: 10px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  color: #607385;
+}
+
+.info-section strong {
+  color: #10243a;
+}
+
+@media (max-width: 640px) {
+  .attendance-container {
+    padding: 20px 14px 32px;
+  }
+
+  .attendance-page-header,
+  .attendance-card {
+    padding: 20px;
+  }
+
+  .back-btn {
+    top: 12px;
+    left: 12px;
+  }
+
+  .info-section p {
+    flex-direction: column;
+    gap: 4px;
+  }
 }

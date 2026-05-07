@@ -53,13 +53,15 @@ CREATE TABLE IF NOT EXISTS driver (
 CREATE TABLE IF NOT EXISTS traveller (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
-    rollno VARCHAR(50) NOT NULL,
+    rollno VARCHAR(50) NOT NULL UNIQUE,
     role VARCHAR(100),
     year VARCHAR(50),
+    stafftype VARCHAR(100),
     branch VARCHAR(100),
-    doorno VARCHAR(50),
-    street VARCHAR(255),
+    phoneno VARCHAR(20),
+    city VARCHAR(100),
     place VARCHAR(100),
+    stage_name VARCHAR(100),
     point VARCHAR(100),
     routeid VARCHAR(50),
     FOREIGN KEY (routeid) REFERENCES route(routeid)

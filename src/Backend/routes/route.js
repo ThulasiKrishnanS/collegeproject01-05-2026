@@ -4,6 +4,165 @@ const router = express.Router();
 
 const upload = multer({ storage: multer.memoryStorage() });
 
+const firstNonEmptyValue = (...values) => {
+    for (const value of values) {
+        if (value !== undefined && value !== null && String(value).trim() !== '') {
+            return String(value).trim();
+        }
+    }
+    return '';
+};
+
+const normalizeRouteLookupValue = (value) => {
+    return String(value || '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s*-\s*/g, '-')
+        .replace(/\s+/g, ' ');
+};
+
+const normalizeFieldKey = (value) => {
+    return String(value || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+};
+
+const getPayloadValue = (payload = {}, aliases = []) => {
+    const directEntries = Object.entries(payload || {});
+    const normalizedPayload = new Map(directEntries.map(([key, value]) => [normalizeFieldKey(key), value]));
+
+    for (const alias of aliases) {
+        const directValue = payload[alias];
+        if (directValue !== undefined && directValue !== null && String(directValue).trim() !== '') {
+            return String(directValue).trim();
+        }
+
+        const normalizedValue = normalizedPayload.get(normalizeFieldKey(alias));
+        if (normalizedValue !== undefined && normalizedValue !== null && String(normalizedValue).trim() !== '') {
+            return String(normalizedValue).trim();
+        }
+    }
+
+    return '';
+};
+
+const buildRouteLookup = (routes = []) => {
+    const lookup = new Map();
+
+    routes.forEach((route) => {
+        const routeId = String(route.routeid || '').trim();
+        const routeName = String(route.routename || '').trim();
+
+        if (!routeId) {
+            return;
+        }
+
+        lookup.set(normalizeRouteLookupValue(routeId), routeId);
+
+        if (routeName) {
+            lookup.set(normalizeRouteLookupValue(routeName), routeId);
+            lookup.set(normalizeRouteLookupValue(`${routeId}-${routeName}`), routeId);
+            lookup.set(normalizeRouteLookupValue(`${routeId} - ${routeName}`), routeId);
+        }
+    });
+
+    return lookup;
+};
+
+const fetchRouteLookup = async (connection) => {
+    const promiseConnection = connection.promise();
+    const [routes] = await promiseConnection.query('SELECT routeid, routename FROM route');
+    return buildRouteLookup(routes);
+};
+
+const resolveTravellerRouteId = (routeLookup, routeValue) => {
+    const normalizedValue = normalizeRouteLookupValue(routeValue);
+    if (!normalizedValue) {
+        return '';
+    }
+
+    return routeLookup.get(normalizedValue) || '';
+};
+
+const normalizeTravellerPayload = (payload = {}) => {
+    const role = getPayloadValue(payload, ['role', 'Role']);
+    const city = getPayloadValue(payload, ['city', 'City', 'place', 'Place', 'town', 'Town', 'location', 'Location']);
+    const stage = getPayloadValue(payload, ['stage', 'Stage', 'stage_name', 'stageName', 'Stage Name', 'point', 'Point', 'Pickup Point', 'pickup point']);
+
+    return {
+        rollno: getPayloadValue(payload, [
+            'rollno',
+            'RollNo',
+            'roll_no',
+            'Roll Number',
+            'roll number',
+            'RegNo',
+            'Reg No',
+            'reg no',
+            'student reg no',
+            'Student Reg No'
+        ]),
+        name: getPayloadValue(payload, ['name', 'Name', 'Student Name', 'student name']),
+        role,
+        year: getPayloadValue(payload, ['year', 'Year']),
+        stafftype: role.toLowerCase() === 'staff'
+            ? getPayloadValue(payload, [
+                'stafftype',
+                'staffType',
+                'StaffType',
+                'Staff Type',
+                'staff type',
+                'staff_category',
+                'staffCategory'
+            ])
+            : '',
+        branch: getPayloadValue(payload, ['branch', 'Branch', 'department', 'Department', 'dept', 'Dept']),
+        phoneno: getPayloadValue(payload, [
+            'phoneno',
+            'phone',
+            'Phone',
+            'phoneNo',
+            'PhoneNo',
+            'ph_no',
+            'Ph no',
+            'PH No',
+            'Phone No',
+            'phone no',
+            'mobile',
+            'Mobile',
+            'Mobile No',
+            'mobile no'
+        ]),
+        city,
+        place: city,
+        stage_name: stage,
+        point: stage,
+        routeid: getPayloadValue(payload, [
+            'routeid',
+            'RouteID',
+            'route_id',
+            'route',
+            'Route',
+            'routeName',
+            'RouteName',
+            'routename',
+            'Route Name',
+            'route name',
+            'Route No',
+            'route no',
+            'allocated bus no',
+            'Allocated Bus No',
+            'allocatedBusNo',
+            'allocated_bus_no',
+            'busno',
+            'BusNo',
+            'Bus No',
+            'bus no'
+        ])
+    };
+};
+
 router.post('/addRoute', (req, res) => {
     const { routeId, routeName, city, totalStages, totalDistance } = req.body;
 
@@ -212,37 +371,79 @@ router.post('/addDriver', upload.single('photo'), (req, res) => {
 });
 
 router.post('/addTraveller', (req, res) => {
-    const { name, rollno, role, year, branch, doorno, street, place, point, routeid } = req.body;
-
-    // Input validation
-    if (!name || !rollno) {
-        return res.status(400).json({
-            success: false,
-            message: 'Name and Roll Number are required'
-        });
-    }
-
     const connection = req.app.locals.connection;
-    const query = 'INSERT INTO traveller (name, rollno, role, year, branch, doorno, street, place, point, routeid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 
-    connection.query(query, [name, rollno, role, year, branch, doorno, street, place, point, routeid], (err, results) => {
-        if (err) {
-            console.error('Database error:', err);
-            if (err.code === 'ER_DUP_ENTRY') {
-                return res.status(409).json({
-                    success: false,
-                    message: 'Roll Number already exists'
-                });
-            }
-            return res.status(500).json({
+    (async () => {
+        const traveller = normalizeTravellerPayload(req.body);
+        const routeLookup = await fetchRouteLookup(connection);
+        const resolvedRouteId = resolveTravellerRouteId(routeLookup, traveller.routeid);
+        const { name, rollno, role, year, stafftype, branch, phoneno, city, place, stage_name, point } = traveller;
+
+        if (!name || !rollno) {
+            return res.status(400).json({
                 success: false,
-                message: 'Database error'
+                message: 'Name and Roll Number are required'
             });
         }
 
-        return res.json({
-            success: true,
-            message: 'Traveller added successfully'
+        if (!role || !branch || !phoneno || !city || !stage_name || !resolvedRouteId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Role, Branch, Phone Number, City, Route, and Stage are required'
+            });
+        }
+
+        if (role.toLowerCase() === 'student' && !year) {
+            return res.status(400).json({
+                success: false,
+                message: 'Year is required for students'
+            });
+        }
+
+        if (role.toLowerCase() === 'staff' && !stafftype) {
+            return res.status(400).json({
+                success: false,
+                message: 'Staff Type is required for staff travellers'
+            });
+        }
+
+        const query = `
+            INSERT INTO traveller (
+                name, rollno, role, year, stafftype, branch, phoneno, city, place, stage_name, point, routeid
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `;
+
+        connection.query(query, [name, rollno, role, year || null, stafftype || null, branch, phoneno, city, place, stage_name, point, resolvedRouteId], (err, results) => {
+            if (err) {
+                console.error('Database error:', err);
+                if (err.code === 'ER_DUP_ENTRY') {
+                    return res.status(409).json({
+                        success: false,
+                        message: 'Roll Number already exists'
+                    });
+                }
+                if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+                    return res.status(400).json({
+                        success: false,
+                        message: `Invalid route: ${traveller.routeid}`
+                    });
+                }
+                return res.status(500).json({
+                    success: false,
+                    message: 'Database error'
+                });
+            }
+
+            return res.json({
+                success: true,
+                message: 'Traveller added successfully'
+            });
+        });
+    })().catch((error) => {
+        console.error('Traveller add error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Failed to validate traveller route'
         });
     });
 });
@@ -509,7 +710,20 @@ router.get('/api/vehicle/:id', (req, res) => {
 
 router.get('/getVehicle', (req, res) => {
     const connection = req.app.locals.connection;
-    const query = 'SELECT * FROM vehicle';
+    const query = `
+        SELECT
+            v.*,
+            COALESCE(traveller_count.allocated_count, 0) AS allocated_count,
+            GREATEST(COALESCE(v.seatcapacity, 0) - COALESCE(traveller_count.allocated_count, 0), 0) AS available_seats
+        FROM vehicle v
+        LEFT JOIN (
+            SELECT routeid, COUNT(*) AS allocated_count
+            FROM traveller
+            WHERE routeid IS NOT NULL AND routeid <> ''
+            GROUP BY routeid
+        ) AS traveller_count ON v.routeid = traveller_count.routeid
+        ORDER BY v.vehicleid
+    `;
 
     connection.query(query, (err, results) => {
         if (err) {
@@ -775,38 +989,73 @@ router.delete('/deleteDriver/:staffcode', (req, res) => {
 
 router.put('/updateTraveller/:rollno', (req, res) => {
     const { rollno } = req.params;
-    const { name, role, year, branch, doorno, street, place, point, routeid } = req.body;
-
-    // Input validation
-    if (!name || !role || !year || !branch || !doorno || !street || !place || !point || !routeid) {
-        return res.status(400).json({
-            success: false,
-            message: 'All fields are required'
-        });
-    }
-
     const connection = req.app.locals.connection;
-    const query = 'UPDATE traveller SET name = ?, role = ?, year = ?, branch = ?, doorno = ?, street = ?, place = ?, point = ?, routeid = ? WHERE rollno = ?';
 
-    connection.query(query, [name, role, year, branch, doorno, street, place, point, routeid, rollno], (err, results) => {
-        if (err) {
-            console.error('Database error:', err);
-            return res.status(500).json({
+    (async () => {
+        const traveller = normalizeTravellerPayload(req.body);
+        const routeLookup = await fetchRouteLookup(connection);
+        const resolvedRouteId = resolveTravellerRouteId(routeLookup, traveller.routeid);
+        const { name, role, year, stafftype, branch, phoneno, city, place, stage_name, point } = traveller;
+
+        if (!name || !role || !branch || !phoneno || !city || !stage_name || !resolvedRouteId) {
+            return res.status(400).json({
                 success: false,
-                message: 'Database error'
+                message: 'Name, Role, Branch, Phone Number, City, Route, and Stage are required'
             });
         }
 
-        if (results.affectedRows === 0) {
-            return res.status(404).json({
+        if (role.toLowerCase() === 'student' && !year) {
+            return res.status(400).json({
                 success: false,
-                message: 'Traveller not found'
+                message: 'Year is required for students'
             });
         }
 
-        return res.json({
-            success: true,
-            message: 'Traveller updated successfully'
+        if (role.toLowerCase() === 'staff' && !stafftype) {
+            return res.status(400).json({
+                success: false,
+                message: 'Staff Type is required for staff travellers'
+            });
+        }
+
+        const query = `
+            UPDATE traveller
+            SET name = ?, role = ?, year = ?, stafftype = ?, branch = ?, phoneno = ?, city = ?, place = ?, stage_name = ?, point = ?, routeid = ?
+            WHERE rollno = ?
+        `;
+
+        connection.query(query, [name, role, year || null, stafftype || null, branch, phoneno, city, place, stage_name, point, resolvedRouteId, rollno], (err, results) => {
+            if (err) {
+                console.error('Database error:', err);
+                if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+                    return res.status(400).json({
+                        success: false,
+                        message: `Invalid route: ${traveller.routeid}`
+                    });
+                }
+                return res.status(500).json({
+                    success: false,
+                    message: 'Database error'
+                });
+            }
+
+            if (results.affectedRows === 0) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'Traveller not found'
+                });
+            }
+
+            return res.json({
+                success: true,
+                message: 'Traveller updated successfully'
+            });
+        });
+    })().catch((error) => {
+        console.error('Traveller update error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Failed to validate traveller route'
         });
     });
 });
@@ -1121,7 +1370,29 @@ router.get('/getStagesByRouteId', (req, res) => {
 
 router.get('/getTraveller', (req, res) => {
     const connection = req.app.locals.connection;
-    const query = 'SELECT * FROM traveller';
+    const query = `
+        SELECT
+            t.*,
+            COALESCE(NULLIF(t.city, ''), NULLIF(t.place, ''), r.city) AS city,
+            COALESCE(NULLIF(t.place, ''), NULLIF(t.city, ''), r.city) AS place,
+            COALESCE(NULLIF(t.stage_name, ''), NULLIF(t.point, '')) AS stage,
+            COALESCE(NULLIF(t.point, ''), NULLIF(t.stage_name, '')) AS point,
+            r.routename,
+            vehicle_map.busno,
+            vehicle_map.registrationno AS busregistrationno
+        FROM traveller t
+        LEFT JOIN route r ON t.routeid = r.routeid
+        LEFT JOIN (
+            SELECT
+                v.routeid,
+                MIN(v.vehicleid) AS busno,
+                MIN(v.registrationno) AS registrationno
+            FROM vehicle v
+            WHERE v.routeid IS NOT NULL AND v.routeid <> ''
+            GROUP BY v.routeid
+        ) AS vehicle_map ON t.routeid = vehicle_map.routeid
+        ORDER BY t.name ASC
+    `;
 
     connection.query(query, (err, results) => {
         if (err) {
@@ -1147,46 +1418,97 @@ router.post('/importTravellers', (req, res) => {
         });
     }
 
-    const query = `
-        INSERT INTO traveller (rollno, name, role, year, branch, doorno, street, place, routeid, point)
-        VALUES ?
-        ON DUPLICATE KEY UPDATE
-        name = VALUES(name),
-        role = VALUES(role),
-        year = VALUES(year),
-        branch = VALUES(branch),
-        doorno = VALUES(doorno),
-        street = VALUES(street),
-        place = VALUES(place),
-        routeid = VALUES(routeid),
-        point = VALUES(point)
-    `;
+    (async () => {
+        const routeLookup = await fetchRouteLookup(connection);
+        const normalizedTravellers = travellers
+            .map(normalizeTravellerPayload)
+            .filter((traveller) => traveller.rollno && traveller.name);
 
-    const values = travellers.map(t => [
-        t.rollno || t.RollNo || t.roll_no || t.RegNo || t["Reg No"] || t["reg no"] || t["student reg no"] || t["Student Reg No"],
-        t.name || t.Name || t["Student Name"] || t["student name"],
-        t.role || t.Role,
-        t.year || t.Year || t.year,
-        t.branch || t.Branch || t.department || t.Department || t.dept || t.Dept,
-        t.doorno || t.DoorNo || t.door_no,
-        t.street || t.Street,
-        t.place || t.Place,
-        t.routeid || t.RouteID || t.route_id || t["allocated bus no"] || t["Allocated Bus No"] || t.allocatedBusNo || t.allocated_bus_no || t.busno || t.BusNo || t["Bus No"] || t["bus no"],
-        t.point || t.Point || t.stage || t.Stage
-    ]);
-
-    connection.query(query, [values], (err, results) => {
-        if (err) {
-            console.error('Database error:', err);
-            return res.status(500).json({
+        if (normalizedTravellers.length === 0) {
+            return res.status(400).json({
                 success: false,
-                message: 'Database error during import'
+                message: 'No valid traveller rows found for import.'
             });
         }
 
-        return res.json({
-            success: true,
-            message: `Successfully imported ${results.affectedRows} traveller records`
+        const invalidRoutes = [];
+        const preparedTravellers = normalizedTravellers.map((traveller) => {
+            const resolvedRouteId = resolveTravellerRouteId(routeLookup, traveller.routeid);
+
+            if (!resolvedRouteId) {
+                invalidRoutes.push(`${traveller.rollno}: ${traveller.routeid || 'Missing route'}`);
+            }
+
+            return {
+                ...traveller,
+                routeid: resolvedRouteId
+            };
+        });
+
+        if (invalidRoutes.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: `Invalid route values in import: ${invalidRoutes.join(', ')}`
+            });
+        }
+
+        const query = `
+            INSERT INTO traveller (rollno, name, role, year, stafftype, branch, phoneno, city, place, routeid, stage_name, point)
+            VALUES ?
+            ON DUPLICATE KEY UPDATE
+            name = VALUES(name),
+            role = VALUES(role),
+            year = VALUES(year),
+            stafftype = VALUES(stafftype),
+            branch = VALUES(branch),
+            phoneno = VALUES(phoneno),
+            city = VALUES(city),
+            place = VALUES(place),
+            routeid = VALUES(routeid),
+            stage_name = VALUES(stage_name),
+            point = VALUES(point)
+        `;
+
+        const values = preparedTravellers.map((traveller) => [
+            traveller.rollno,
+            traveller.name,
+            traveller.role || null,
+            traveller.year || null,
+            traveller.stafftype || null,
+            traveller.branch || null,
+            traveller.phoneno || null,
+            traveller.city || null,
+            traveller.place || null,
+            traveller.routeid || null,
+            traveller.stage_name || null,
+            traveller.point || null
+        ]);
+
+        connection.query(query, [values], (err, results) => {
+            if (err) {
+                console.error('Database error:', err);
+                if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+                    return res.status(400).json({
+                        success: false,
+                        message: 'Import failed because one or more route values do not exist in Route Master.'
+                    });
+                }
+                return res.status(500).json({
+                    success: false,
+                    message: 'Database error during import'
+                });
+            }
+
+            return res.json({
+                success: true,
+                message: `Successfully imported ${results.affectedRows} traveller records`
+            });
+        });
+    })().catch((error) => {
+        console.error('Traveller import error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Failed to validate traveller import routes'
         });
     });
 });

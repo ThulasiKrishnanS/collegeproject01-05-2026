@@ -22,6 +22,37 @@ router.get('/getLeaveRequests', (req, res) => {
   });
 });
 
+router.get('/getAvailableTempDrivers/:leaveDate', (req, res) => {
+  const connection = req.app.locals.connection;
+  const { leaveDate } = req.params;
+
+  if (!leaveDate) {
+    return res.status(400).json({ error: 'Leave date is required' });
+  }
+
+  const query = `
+    SELECT d.staffcode, d.staffname, d.email, d.mobileno, d.city
+    FROM driver d
+    WHERE d.driver_type = 'temporary'
+      AND d.staffcode NOT IN (
+        SELECT tda.temp_driver_staffcode
+        FROM temp_driver_assignments tda
+        WHERE tda.assignment_date = ?
+          AND tda.status = 'active'
+      )
+    ORDER BY d.staffname ASC
+  `;
+
+  connection.query(query, [leaveDate], (err, results) => {
+    if (err) {
+      console.error('Error fetching available temporary drivers:', err);
+      return res.status(500).json({ error: 'Failed to fetch available temporary drivers' });
+    }
+
+    res.json(results);
+  });
+});
+
 // Submit a new leave request
 router.post('/submitLeaveRequest', (req, res) => {
   const connection = req.app.locals.connection;
@@ -92,6 +123,10 @@ router.put('/approveLeaveRequest/:id', (req, res) => {
     return res.status(400).json({ error: 'Invalid status. Must be approved or rejected' });
   }
 
+  if (status === 'approved' && (!tempDriverStaffCode || !vehicleId || !leaveDate || !permanentDriverStaffCode)) {
+    return res.status(400).json({ error: 'Temporary driver, vehicle, leave date, and permanent driver are required for approval' });
+  }
+
   connection.beginTransaction(err => {
     if (err) {
       console.error('Transaction Error:', err);
@@ -158,42 +193,66 @@ router.put('/approveLeaveRequest/:id', (req, res) => {
         };
 
         if (status === 'approved' && tempDriverStaffCode) {
-          const assignQuery = 'INSERT INTO temp_driver_assignments (leave_request_id, permanent_driver_staffcode, temp_driver_staffcode, vehicle_id, assignment_date) VALUES (?, ?, ?, ?, ?)';
-          connection.query(assignQuery, [id, permanentDriverStaffCode, tempDriverStaffCode, vehicleId, leaveDate], (assignErr) => {
-            if (assignErr) {
+          const checkAssignmentQuery = `
+            SELECT id
+            FROM temp_driver_assignments
+            WHERE temp_driver_staffcode = ?
+              AND assignment_date = ?
+              AND status = 'active'
+            LIMIT 1
+          `;
+
+          connection.query(checkAssignmentQuery, [tempDriverStaffCode, leaveDate], (checkErr, checkResult) => {
+            if (checkErr) {
               return connection.rollback(() => {
-                console.error('Error assigning temp driver:', assignErr);
-                res.status(500).json({ error: 'Failed to assign temporary driver' });
+                console.error('Error checking temporary driver availability:', checkErr);
+                res.status(500).json({ error: 'Failed to validate temporary driver availability' });
               });
             }
 
-            const driverQuery = 'SELECT email, staffname FROM driver WHERE staffcode = ?';
-            connection.query(driverQuery, [tempDriverStaffCode], (driverErr, driverResult) => {
-              if (driverErr || driverResult.length === 0) {
-                console.error('Error fetching temp driver details:', driverErr);
-              } else {
-                const tempDriver = driverResult[0];
-                const emailToSendTo = tempDriverEmail || tempDriver.email;
+            if (checkResult.length > 0) {
+              return connection.rollback(() => {
+                res.status(409).json({ error: 'Selected temporary driver is already assigned for this leave date' });
+              });
+            }
 
-                if (emailToSendTo) {
-                  const subject = `Vehicle Assignment Notification - Vehicle ${vehicleId}`;
-                  const text = `Hello ${tempDriver.staffname},\n\nYou have been assigned to Vehicle ${vehicleId} on ${new Date(leaveDate).toLocaleDateString()} as a replacement driver.`;
-                  const html = `<p>Hello <strong>${tempDriver.staffname}</strong>,</p><p>You have been assigned to <strong>Vehicle ${vehicleId}</strong> on <strong>${new Date(leaveDate).toLocaleDateString()}</strong> as a replacement driver.</p>`;
-
-                  sendEmail(emailToSendTo, subject, text, html);
-
-                  if (tempDriverEmail && tempDriverEmail !== tempDriver.email) {
-                    const updateEmailQuery = 'UPDATE driver SET email = ? WHERE staffcode = ?';
-                    connection.query(updateEmailQuery, [tempDriverEmail, tempDriverStaffCode], (updateErr) => {
-                      if (updateErr) console.error("Error updating temporary driver's email inline:", updateErr);
-                    });
-                  }
-                } else {
-                  console.warn('No email available to send notification to temporary driver.');
-                }
+            const assignQuery = 'INSERT INTO temp_driver_assignments (leave_request_id, permanent_driver_staffcode, temp_driver_staffcode, vehicle_id, assignment_date) VALUES (?, ?, ?, ?, ?)';
+            connection.query(assignQuery, [id, permanentDriverStaffCode, tempDriverStaffCode, vehicleId, leaveDate], (assignErr) => {
+              if (assignErr) {
+                return connection.rollback(() => {
+                  console.error('Error assigning temp driver:', assignErr);
+                  res.status(500).json({ error: 'Failed to assign temporary driver' });
+                });
               }
 
-              finalizeResponse(`Leave request approved and temp driver assigned successfully`);
+              const driverQuery = 'SELECT email, staffname FROM driver WHERE staffcode = ?';
+              connection.query(driverQuery, [tempDriverStaffCode], (driverErr, driverResult) => {
+                if (driverErr || driverResult.length === 0) {
+                  console.error('Error fetching temp driver details:', driverErr);
+                } else {
+                  const tempDriver = driverResult[0];
+                  const emailToSendTo = tempDriverEmail || tempDriver.email;
+
+                  if (emailToSendTo) {
+                    const subject = `Vehicle Assignment Notification - Vehicle ${vehicleId}`;
+                    const text = `Hello ${tempDriver.staffname},\n\nYou have been assigned to Vehicle ${vehicleId} on ${new Date(leaveDate).toLocaleDateString()} as a replacement driver.`;
+                    const html = `<p>Hello <strong>${tempDriver.staffname}</strong>,</p><p>You have been assigned to <strong>Vehicle ${vehicleId}</strong> on <strong>${new Date(leaveDate).toLocaleDateString()}</strong> as a replacement driver.</p>`;
+
+                    sendEmail(emailToSendTo, subject, text, html);
+
+                    if (tempDriverEmail && tempDriverEmail !== tempDriver.email) {
+                      const updateEmailQuery = 'UPDATE driver SET email = ? WHERE staffcode = ?';
+                      connection.query(updateEmailQuery, [tempDriverEmail, tempDriverStaffCode], (updateErr) => {
+                        if (updateErr) console.error("Error updating temporary driver's email inline:", updateErr);
+                      });
+                    }
+                  } else {
+                    console.warn('No email available to send notification to temporary driver.');
+                  }
+                }
+
+                finalizeResponse(`Leave request approved and temp driver assigned successfully`);
+              });
             });
           });
         } else {

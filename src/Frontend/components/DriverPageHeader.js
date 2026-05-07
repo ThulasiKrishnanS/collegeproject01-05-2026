@@ -14,6 +14,7 @@ const DriverPageHeader = () => {
 
   return (
     <div className="driver-page-clock-fixed">
+      <span className="driver-clock-label">Driver Portal</span>
       <span>
         {currentTime.toLocaleDateString(undefined, {
           weekday: 'long',
@@ -22,7 +23,7 @@ const DriverPageHeader = () => {
           day: 'numeric',
         })}
       </span>
-      <span>
+      <span className="driver-clock-time">
         {currentTime.toLocaleTimeString(undefined, {
           hour: '2-digit',
           minute: '2-digit',

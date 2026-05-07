@@ -6,6 +6,7 @@ import "../../styles/LeaveRequest.css";
 import { exportToExcel, exportDriverToPDF, exportLeaveRequestsToPDF, exportDriverQueriesToPDF } from "../ReportGenerator";
 import EditDriverModal from "./EditDriverModal";
 import AssignTempDriverModal from "./AssignTempDriverModal";
+import { API_URL } from "../../config";
 
 const ViewDriver = () => {
   const navigate = useNavigate();
@@ -29,11 +30,12 @@ const ViewDriver = () => {
   // Assign Temp Driver Modal State
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [selectedLeaveRequest, setSelectedLeaveRequest] = useState(null);
+  const [availableTempDrivers, setAvailableTempDrivers] = useState([]);
 
   useEffect(() => {
     const fetchDrivers = async () => {
       try {
-        const response = await axios.get("http://localhost:5000/getdrivers");
+        const response = await axios.get(`${API_URL}/getdrivers`);
         console.log("API Response:", response.data);
 
         setDrivers(response.data);  // Directly store drivers with images
@@ -46,7 +48,7 @@ const ViewDriver = () => {
 
     const fetchLeaveRequests = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/getLeaveRequests');
+        const response = await axios.get(`${API_URL}/getLeaveRequests`);
         setLeaveRequests(response.data);
       } catch (err) {
         console.error('Error fetching leave requests:', err);
@@ -55,7 +57,7 @@ const ViewDriver = () => {
 
     const fetchQueries = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/getDriverQueries');
+        const response = await axios.get(`${API_URL}/getDriverQueries`);
         setQueries(response.data);
       } catch (err) {
         console.error('Error fetching queries:', err);
@@ -87,11 +89,40 @@ const ViewDriver = () => {
   const handleApprove = async (id, status) => {
     if (status === 'approved') {
       const request = leaveRequests.find(r => r.id === id);
-      setSelectedLeaveRequest(request);
-      setIsAssignModalOpen(true);
+      if (!request) {
+        alert('Leave request details could not be loaded.');
+        return;
+      }
+
+      const fallbackTempDrivers = allDrivers.filter(d => d.driver_type === 'temporary');
+
+      try {
+        const response = await axios.get(`${API_URL}/getAvailableTempDrivers/${request.leave_date}`);
+        const tempDrivers = response.data || [];
+
+        if (tempDrivers.length === 0) {
+          alert('No temporary drivers are available for this leave date.');
+          return;
+        }
+
+        setAvailableTempDrivers(tempDrivers);
+        setSelectedLeaveRequest(request);
+        setIsAssignModalOpen(true);
+      } catch (err) {
+        console.error('Error fetching available temporary drivers:', err);
+
+        if (fallbackTempDrivers.length === 0) {
+          alert('No temporary drivers are available to assign.');
+          return;
+        }
+
+        setAvailableTempDrivers(fallbackTempDrivers);
+        setSelectedLeaveRequest(request);
+        setIsAssignModalOpen(true);
+      }
     } else {
       try {
-        const response = await axios.put(`http://localhost:5000/approveLeaveRequest/${id}`, { status });
+        const response = await axios.put(`${API_URL}/approveLeaveRequest/${id}`, { status });
         if (response.data.success) {
           updateLeaveRequestStatus(id, status);
         }
@@ -105,7 +136,7 @@ const ViewDriver = () => {
     if (!selectedLeaveRequest) return;
 
     try {
-      const response = await axios.put(`http://localhost:5000/approveLeaveRequest/${selectedLeaveRequest.id}`, {
+      const response = await axios.put(`${API_URL}/approveLeaveRequest/${selectedLeaveRequest.id}`, {
         status: 'approved',
         tempDriverStaffCode,
         tempDriverEmail: tempDriverEmail || null,
@@ -116,13 +147,14 @@ const ViewDriver = () => {
 
       if (response.data.success) {
         updateLeaveRequestStatus(selectedLeaveRequest.id, 'approved');
+        setAvailableTempDrivers([]);
         setIsAssignModalOpen(false);
         setSelectedLeaveRequest(null);
         alert(response.data.message);
       }
     } catch (err) {
       console.error("Error approving and assigning:", err);
-      alert('Failed to approve and assign temporary driver');
+      alert(err.response?.data?.error || 'Failed to approve and assign temporary driver');
     }
   };
 
@@ -156,11 +188,11 @@ const ViewDriver = () => {
   };
 
   const handleUpdateSuccess = async () => {
-    setIsEditModalOpen(false);
-    setSelectedDriver(null);
-    // Refresh drivers list
+      setIsEditModalOpen(false);
+      setSelectedDriver(null);
+      // Refresh drivers list
     try {
-      const response = await axios.get("http://localhost:5000/getdrivers");
+      const response = await axios.get(`${API_URL}/getdrivers`);
       setDrivers(response.data);
       setAllDrivers(response.data);
     } catch (error) {
@@ -171,7 +203,7 @@ const ViewDriver = () => {
   const handleDelete = async (staffcode) => {
     if (window.confirm('Are you sure you want to delete this driver?')) {
       try {
-        const response = await axios.delete(`http://localhost:5000/deleteDriver/${staffcode}`);
+        const response = await axios.delete(`${API_URL}/deleteDriver/${staffcode}`);
         if (response.data.success) {
           // Remove from local state
           setDrivers(prev => prev.filter(d => d.staffcode !== staffcode));
@@ -579,9 +611,13 @@ const ViewDriver = () => {
       {isAssignModalOpen && (
         <AssignTempDriverModal
           isOpen={isAssignModalOpen}
-          onClose={() => setIsAssignModalOpen(false)}
+          onClose={() => {
+            setIsAssignModalOpen(false);
+            setSelectedLeaveRequest(null);
+            setAvailableTempDrivers([]);
+          }}
           onConfirm={handleAssignTempDriver}
-          availableTempDrivers={allDrivers.filter(d => d.driver_type === 'temporary')}
+          availableTempDrivers={availableTempDrivers}
           leaveRequestDetails={selectedLeaveRequest}
         />
       )}

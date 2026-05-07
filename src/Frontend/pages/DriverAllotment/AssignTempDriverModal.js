@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import '../../styles/ViewDriver.css'; // Reuse modal styles
 
 
@@ -8,7 +8,15 @@ const AssignTempDriverModal = ({ isOpen, onClose, onConfirm, availableTempDriver
     const [email, setEmail] = useState('');
     const [driverHasEmail, setDriverHasEmail] = useState(true);
 
-    if (!isOpen) return null;
+    useEffect(() => {
+        if (isOpen) {
+            setSelectedDriver('');
+            setEmail('');
+            setDriverHasEmail(true);
+        }
+    }, [isOpen, leaveRequestDetails?.id]);
+
+    if (!isOpen || !leaveRequestDetails) return null;
 
     const handleDriverSelect = (e) => {
         const staffCode = e.target.value;
@@ -54,10 +62,16 @@ const AssignTempDriverModal = ({ isOpen, onClose, onConfirm, availableTempDriver
                         <option value="">-- Select Driver --</option>
                         {availableTempDrivers.map(driver => (
                             <option key={driver.staffcode} value={driver.staffcode}>
-                                {driver.staffname} ({driver.staffcode})
+                                {driver.staffname} ({driver.staffcode}){driver.city ? ` - ${driver.city}` : ''}
                             </option>
                         ))}
                     </select>
+
+                    {availableTempDrivers.length === 0 && (
+                        <small style={{ color: '#c0392b', display: 'block', marginBottom: '15px' }}>
+                            No temporary drivers are available for this leave date.
+                        </small>
+                    )}
 
                     {!driverHasEmail && selectedDriver && (
                         <div style={{ marginTop: '10px', marginBottom: '15px' }}>
@@ -77,7 +91,7 @@ const AssignTempDriverModal = ({ isOpen, onClose, onConfirm, availableTempDriver
                 </div>
 
                 <div className="modal-actions">
-                    <button className="save-btn" onClick={handleConfirm}>Assign & Approve</button>
+                    <button className="save-btn" onClick={handleConfirm} disabled={availableTempDrivers.length === 0}>Assign & Approve</button>
                     <button className="cancel-btn" onClick={onClose}>Cancel</button>
                 </div>
             </div>

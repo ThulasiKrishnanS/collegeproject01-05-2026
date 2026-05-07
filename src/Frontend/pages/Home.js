@@ -1,14 +1,23 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate, Outlet } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  FaBus, FaRoute, FaUserTie, FaUsers, FaSignOutAlt, FaMapMarkerAlt,
-  FaFileAlt, FaPlus, FaCaretDown, FaCaretUp, FaDollarSign, FaHome, FaMap
+  FaBus,
+  FaRoute,
+  FaUserTie,
+  FaUsers,
+  FaSignOutAlt,
+  FaMapMarkerAlt,
+  FaFileAlt,
+  FaPlus,
+  FaCaretDown,
+  FaCaretUp,
+  FaDollarSign,
+  FaHome,
+  FaMap
 } from "react-icons/fa";
 import axios from "axios";
-import { API_URL } from '../config';
+import { API_URL } from "../config";
 import "../styles/Home.css";
-
-
 
 import ViewVehicle from "./VehicleMaster/ViewVehicle";
 import AddVehicle from "./VehicleMaster/AddVehicle";
@@ -36,8 +45,11 @@ const Home = () => {
   const navigate = useNavigate();
   const [time, setTime] = useState(new Date());
   const [selectedComponent, setSelectedComponent] = useState(null);
-  const [dropdowns, setDropdowns] = useState({});
-
+  const [activeView, setActiveView] = useState("Dashboard");
+  const [dropdowns, setDropdowns] = useState({
+    overview: true,
+    vehicle: true
+  });
   const [counts, setCounts] = useState({
     vehicle: 0,
     route: 0,
@@ -54,33 +66,22 @@ const Home = () => {
   useEffect(() => {
     const fetchCounts = async () => {
       try {
-        const [
-          vehicleRes,
-          routeRes,
-          travellerRes,
-          driverRes,
-          stageRes
-        ] = await Promise.all([
-          axios.get(`${API_URL}/count/vehicle`),
-          axios.get(`${API_URL}/count/route`),
-          axios.get(`${API_URL}/count/traveller`),
-          axios.get(`${API_URL}/count/driver`),
-          axios.get(`${API_URL}/count/stage`)
-        ]);
+        const [vehicleRes, routeRes, travellerRes, driverRes, stageRes] =
+          await Promise.all([
+            axios.get(`${API_URL}/count/vehicle`),
+            axios.get(`${API_URL}/count/route`),
+            axios.get(`${API_URL}/count/traveller`),
+            axios.get(`${API_URL}/count/driver`),
+            axios.get(`${API_URL}/count/stage`)
+          ]);
 
-        const newCounts = {
+        setCounts({
           vehicle: vehicleRes.data.count,
           route: routeRes.data.count,
           traveller: travellerRes.data.count,
           driver: driverRes.data.count,
           stage: stageRes.data.count
-        };
-
-        // Step 1: Save the fetched counts
-        setCounts(newCounts);
-
-        // Step 2: Show Dashboard (home view) by default
-// setSelectedComponent removed - dashboard renders conditionally below
+        });
       } catch (error) {
         console.error("Failed to fetch dashboard counts", error);
       }
@@ -89,357 +90,236 @@ const Home = () => {
     fetchCounts();
   }, []);
 
-
-  const [selectedType, setSelectedType] = useState(null);
-  const [galleryData, setGalleryData] = useState([]);
-  const [showDetailsModal, setShowDetailsModal] = useState(false);
-  const [selectedItem, setSelectedItem] = useState(null);
-
-  const getItemTitle = (item) => {
-    switch (selectedType) {
-      case 'vehicles':
-        return `Vehicle ${item.vehicleid}`;
-      case 'routes':
-        return `Route ${item.routeid}`;
-      case 'travellers':
-        return `Traveller ${item.rollno}`;
-      case 'drivers':
-        return `Driver ${item.staffcode}`;
-      case 'stages':
-        return `Stage ${item.stageid || item.stagename}`;
-      default:
-        return 'Item';
-    }
+  const openView = (label, component) => {
+    setActiveView(label);
+    setSelectedComponent(component);
   };
 
-  const getItemSubtitle = (item) => {
-    switch (selectedType) {
-      case 'vehicles':
-        return item.registrationno || 'N/A';
-      case 'routes':
-        return item.routename || 'N/A';
-      case 'travellers':
-        return item.name || 'N/A';
-      case 'drivers':
-        return item.staffname || 'N/A';
-      case 'stages':
-        return item.stagename || 'N/A';
-      default:
-        return 'Details';
-    }
+  const showDashboard = () => {
+    setActiveView("Dashboard");
+    setSelectedComponent(null);
   };
 
   const handleDashboardCardClick = (type) => {
-    setSelectedType(null);
-    setGalleryData([]);
-    setShowDetailsModal(false);
-    setSelectedItem(null);
-
     switch (type) {
-      case 'vehicles':
-        setSelectedComponent(<ViewVehicle />);
+      case "vehicles":
+        openView("Vehicle Records", <ViewVehicle />);
         break;
-      case 'routes':
-        setSelectedComponent(<ViewRoute />);
+      case "routes":
+        openView("Route Records", <ViewRoute />);
         break;
-      case 'travellers':
-        setSelectedComponent(<ViewTraveller />);
+      case "travellers":
+        openView("Traveller Records", <ViewTraveller />);
         break;
-      case 'drivers':
-        setSelectedComponent(<ViewDriver />);
+      case "drivers":
+        openView("Driver Records", <ViewDriver />);
         break;
-      case 'stages':
-        setSelectedComponent(<ViewStage />);
+      case "stages":
+        openView("Stage Records", <ViewStage />);
         break;
       default:
-        return;
+        break;
     }
   };
 
-  const handleGalleryItemClick = (item) => {
-    setSelectedItem(item);
-    setShowDetailsModal(true);
+  const handleOpenTracking = () => {
+    openView("Live Bus Tracking", <BusLocation />);
   };
-
-  const handleBackToDashboard = () => {
-    setSelectedType(null);
-    setGalleryData([]);
-    setSelectedComponent(null);
-    setShowDetailsModal(false);
-    setSelectedItem(null);
-  };
-
-  const renderGridImage = (item, type) => {
-    const imgStyle = {
-      width: '80px',
-      height: '80px',
-      borderRadius: '50%',
-      objectFit: 'cover',
-      marginBottom: '20px',
-      display: 'block',
-      marginLeft: 'auto',
-      marginRight: 'auto'
-    };
-
-    const iconStyle = {
-      fontSize: '48px',
-      marginBottom: '20px',
-      display: 'block',
-      marginLeft: 'auto',
-      marginRight: 'auto'
-    };
-
-    switch (type) {
-      case 'drivers':
-        const driverImg = item.imageUrl || (item.photo ? `data:image/jpeg;base64,${item.photo}` : null);
-        if (driverImg) {
-          return (
-            <div style={{ position: 'relative', display: 'inline-block' }}>
-              <img 
-                src={driverImg} 
-                alt="Driver" 
-                style={imgStyle} 
-                onError={(e) => {
-                  e.target.style.display = 'none';
-                  e.target.parentNode.querySelector('.fallback-icon').style.display = 'block';
-                }}
-              />
-              <FaUserTie 
-                className="fallback-icon"
-                style={{...iconStyle, display: 'none', position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)' }} 
-              />
-            </div>
-          );
-        }
-        return <FaUserTie style={iconStyle} />;
-      case 'routes':
-        return <FaRoute style={iconStyle} />;
-      case 'vehicles':
-        return <FaBus style={iconStyle} />;
-      case 'travellers':
-        return <FaUsers style={iconStyle} />;
-      case 'stages':
-        return <FaMapMarkerAlt style={iconStyle} />;
-      default:
-        return <FaBus style={iconStyle} />;
-    }
-  };
-
-
 
   const toggleDropdown = (key) => {
     setDropdowns((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const formattedDate = time.toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  });
+
+  const formattedTime = time.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  });
+
+  const navigationSections = [
+    {
+      name: "overview",
+      title: "Overview",
+      icon: FaHome,
+      items: [{ label: "Dashboard", action: showDashboard, type: "view" }]
+    },
+    {
+      name: "vehicle",
+      title: "Vehicle Master",
+      icon: FaBus,
+      items: [
+        { label: "View Vehicles", action: () => openView("Vehicle Records", <ViewVehicle />), type: "view" },
+        { label: "Add Vehicle", action: () => openView("Add Vehicle", <AddVehicle />), type: "add" },
+        { label: "View Permit", action: () => openView("Permit Records", <ViewPermit />), type: "view" },
+        { label: "Add Permit", action: () => openView("Add Permit", <AddPermit />), type: "add" },
+        { label: "View Insurance", action: () => openView("Insurance Records", <ViewInsurance />), type: "view" },
+        { label: "Add Insurance", action: () => openView("Add Insurance", <AddInsurance />), type: "add" },
+        { label: "View FC", action: () => openView("Fitness Certificate Records", <ViewFC />), type: "view" },
+        { label: "Add FC", action: () => openView("Add Fitness Certificate", <AddFC />), type: "add" }
+      ]
+    },
+    {
+      name: "route",
+      title: "Route Management",
+      icon: FaRoute,
+      items: [
+        { label: "View Routes", action: () => openView("Route Records", <ViewRoute />), type: "view" },
+        { label: "Add Route", action: () => openView("Add Route", <AddRoute />), type: "add" }
+      ]
+    },
+    {
+      name: "stage",
+      title: "Stage Management",
+      icon: FaMapMarkerAlt,
+      items: [
+        { label: "View Stages", action: () => openView("Stage Records", <ViewStage />), type: "view" },
+        { label: "Add Stage", action: () => openView("Add Stage", <AddStage />), type: "add" }
+      ]
+    },
+    {
+      name: "driver",
+      title: "Driver Administration",
+      icon: FaUserTie,
+      items: [
+        { label: "View Drivers", action: () => openView("Driver Records", <ViewDriver />), type: "view" },
+        { label: "Add Driver", action: () => openView("Add Driver", <AddDriver />), type: "add" },
+        { label: "Leave Requests", action: () => openView("Leave Requests", <LeaveRequest />), type: "view" }
+      ]
+    },
+    {
+      name: "studentAttendance",
+      title: "Student Attendance",
+      icon: FaUsers,
+      items: [
+        { label: "View Attendance", action: () => openView("Student Attendance", <StudentAttendance />), type: "view" }
+      ]
+    },
+    {
+      name: "traveller",
+      title: "Traveller Management",
+      icon: FaUsers,
+      items: [
+        { label: "View Travellers", action: () => openView("Traveller Records", <ViewTraveller />), type: "view" },
+        { label: "Add Traveller", action: () => openView("Add Traveller", <AddTraveller />), type: "add" }
+      ]
+    },
+    {
+      name: "tracking",
+      title: "Tracking",
+      icon: FaMap,
+      items: [{ label: "Live Bus Location", action: handleOpenTracking, type: "view" }]
+    },
+    {
+      name: "cost",
+      title: "Cost Monitoring",
+      icon: FaDollarSign,
+      items: [{ label: "View Costs", action: () => openView("Cost Records", <ViewCost />), type: "view" }]
+    }
+  ];
 
   const DropdownSection = ({ icon: Icon, title, name, items }) => (
-    <div className="dropdown">
-      <div className="dropdown-toggle" onClick={() => toggleDropdown(name)}>
-        <Icon /> {title} {dropdowns[name] ? <FaCaretUp /> : <FaCaretDown />}
-      </div>
+    <section className="nav-section">
+      <button
+        type="button"
+        className={`dropdown-toggle ${dropdowns[name] ? "open" : ""}`}
+        onClick={() => toggleDropdown(name)}
+      >
+        <span className="dropdown-label">
+          <span className="dropdown-icon-shell">
+            <Icon />
+          </span>
+          <span>{title}</span>
+        </span>
+        {dropdowns[name] ? <FaCaretUp /> : <FaCaretDown />}
+      </button>
+
       {dropdowns[name] && (
         <div className="dropdown-menu">
-          {items.map(({ label, component }, i) => (
-            <button key={i} onClick={() => setSelectedComponent(component)}>
-              {label.includes("Add") ? <FaPlus /> : <FaFileAlt />} {label}
+          {items.map(({ label, action, type }) => (
+            <button
+              key={label}
+              type="button"
+              className={`nav-item ${activeView === label ? "active" : ""}`}
+              onClick={action}
+            >
+              {type === "add" ? <FaPlus /> : <FaFileAlt />}
+              <span>{label}</span>
             </button>
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 
   return (
     <div className="home-layout">
-      <div className="home-header">
-        <h1 className="home-header-title">National Engineering College</h1>
-        <div className="live-clock">{time.toLocaleTimeString()}</div>
-        <button
-          className="logout-btn"
-          onClick={() => {
-            localStorage.removeItem("vehicleId");
-            navigate("/");
-          }}
-        >
-          <FaSignOutAlt className="logout-icon" />
-        </button>
-      </div>
+      <header className="home-header">
+        <div className="home-header-copy">
+          <p className="home-header-kicker">National Engineering College</p>
+          <h1 className="home-header-title">Transport Management Portal</h1>
+          <p className="home-header-subtitle">Academic mobility operations, fleet records, and daily administration</p>
+        </div>
+
+        <div className="home-header-meta">
+          <div className="live-clock">
+            <span className="clock-label">Campus Time</span>
+            <strong>{formattedTime}</strong>
+            <span>{formattedDate}</span>
+          </div>
+          <button
+            type="button"
+            className="logout-btn"
+            onClick={() => {
+              localStorage.removeItem("vehicleId");
+              navigate("/");
+            }}
+          >
+            <FaSignOutAlt className="logout-icon" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </header>
 
       <div className="home-container">
-        <div className="sidebar">
-          <DropdownSection
-            icon={FaHome}
-            title="Home"
-            name="home"
-            items={[{ label: "Dashboard", component: <Dashboard counts={counts} onCardClick={handleDashboardCardClick} /> }]}
-          />
+        <aside className="sidebar">
+          <nav className="sidebar-nav">
+            {navigationSections.map((section) => (
+              <DropdownSection key={section.name} {...section} />
+            ))}
+          </nav>
+        </aside>
 
-
-          <DropdownSection
-            icon={FaBus}
-            title="Vehicle Master"
-            name="vehicle"
-            items={[
-              { label: "View", component: <ViewVehicle /> },
-              { label: "Add", component: <AddVehicle /> },
-              { label: "View Permit", component: <ViewPermit /> },
-              { label: "Add Permit", component: <AddPermit /> },
-              { label: "View Insurance", component: <ViewInsurance /> },
-              { label: "Add Insurance", component: <AddInsurance /> },
-              { label: "View FC", component: <ViewFC /> },
-              { label: "Add FC", component: <AddFC /> },
-            ]}
-          />
-
-          <DropdownSection
-            icon={FaRoute}
-            title="Route"
-            name="route"
-            items={[
-              { label: "View", component: <ViewRoute /> },
-              { label: "Add", component: <AddRoute /> },
-            ]}
-          />
-
-          <DropdownSection
-            icon={FaMapMarkerAlt}
-            title="Stage"
-            name="stage"
-            items={[
-              { label: "View", component: <ViewStage /> },
-              { label: "Add", component: <AddStage /> },
-            ]}
-          />
-
-          <DropdownSection
-            icon={FaUserTie}
-            title="Driver"
-            name="driver"
-            items={[
-              { label: "View", component: <ViewDriver /> },
-              { label: "Add", component: <AddDriver /> },
-              { label: "Leave Requests", component: <LeaveRequest /> },
-            ]}
-          />
-
-          <DropdownSection
-            icon={FaUsers}
-            title="Student Attendance"
-            name="student_attendance"
-            items={[
-              { label: "View Attendance", component: <StudentAttendance /> },
-            ]}
-          />
-
-          <DropdownSection
-            icon={FaUsers}
-            title="Traveller"
-            name="traveller"
-            items={[
-              { label: "View", component: <ViewTraveller /> },
-              { label: "Add", component: <AddTraveller /> },
-            ]}
-          />
-          <DropdownSection
-            icon={FaMap}
-            title="Tracking"
-            name="tracking"
-            items={[
-              { label: "Live Bus Location", component: <BusLocation /> }
-            ]}
-          />
-
-          <DropdownSection
-            icon={FaDollarSign}
-            title="Cost"
-            name="cost"
-            items={[{ label: "View", component: <ViewCost /> }]}
-          />
-        </div>
-
-        <div className="content-area">
-          {selectedComponent ? (
-            <div className="form-container">{selectedComponent}</div>
-          ) : selectedType ? (
-            <div style={{ padding: '40px 20px', minHeight: 'calc(100vh - 80px)' }}>
-              <button 
-                onClick={handleBackToDashboard}
-                style={{
-                  backgroundColor: '#667eea',
-                  color: 'white',
-                  border: 'none',
-                  padding: '12px 24px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  marginBottom: '30px',
-                  fontSize: '16px'
-                }}
-              >
-                ← Back to Dashboard
-              </button>
-              <div className="blog-container">
-                {galleryData.map((item, index) => (
-                  <div key={index} className="blog-card" style={{ cursor: 'pointer' }} onClick={() => handleGalleryItemClick(item)}>
-                    {renderGridImage(item, selectedType)}
-                    <h3>{getItemTitle(item)}</h3>
-                    <p>{getItemSubtitle(item)}</p>
-                  </div>
-                ))}
-
-              </div>
-              {showDetailsModal && selectedItem && (
-                <div style={{
-                  position: 'fixed',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  backgroundColor: 'rgba(0,0,0,0.6)',
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  zIndex: 1000
-                }}>
-                  <div style={{
-                    backgroundColor: 'white',
-                    padding: '40px',
-                    borderRadius: '16px',
-                    width: '80%',
-                    maxWidth: '700px',
-                    maxHeight: '90vh',
-                    overflowY: 'auto'
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '30px' }}>
-                      <h2 style={{ margin: 0 }}>Details</h2>
-                      <button 
-                        onClick={() => setShowDetailsModal(false)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          fontSize: '24px',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        ×
-                      </button>
-                    </div>
-                    <div style={{ lineHeight: '2', fontSize: '16px' }}>
-                      {Object.entries(selectedItem).map(([key, value]) => (
-                        <div key={key} style={{ marginBottom: '12px' }}>
-                          <strong>{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}:</strong> {value || 'N/A'}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
+        <main className="content-area">
+          <div className="content-topbar">
+            <div>
+              {(selectedComponent || activeView !== "Dashboard") && <h2>{activeView}</h2>}
             </div>
-          ) : (
-            <Dashboard counts={counts} onCardClick={handleDashboardCardClick} />
-          )}
-        </div>
+            {selectedComponent ? (
+              <button type="button" className="secondary-action" onClick={showDashboard}>
+                Back to Dashboard
+              </button>
+            ) : null}
+          </div>
 
-
+          <section className="content-panel">
+            {selectedComponent ? (
+              <div className="form-container">{selectedComponent}</div>
+            ) : (
+              <Dashboard
+                counts={counts}
+                onCardClick={handleDashboardCardClick}
+                onOpenTracking={handleOpenTracking}
+              />
+            )}
+          </section>
+        </main>
       </div>
     </div>
   );

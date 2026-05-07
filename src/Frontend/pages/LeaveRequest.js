@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { FaPen, FaCalendar, FaHistory, FaSortNumericDown, FaArrowLeft } from 'react-icons/fa';
 import DriverPageHeader from '../components/DriverPageHeader';
+import AssignTempDriverModal from './DriverAllotment/AssignTempDriverModal';
 import { API_URL } from '../../Frontend/config';
 import '../styles/LeaveRequest.css';
 
@@ -23,28 +24,33 @@ const LeaveRequest = () => {
   const [submitLoading, setSubmitLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [showHistory, setShowHistory] = useState(false);
+  const [tempDrivers, setTempDrivers] = useState([]);
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [selectedLeaveRequest, setSelectedLeaveRequest] = useState(null);
 
   useEffect(() => {
     const initialize = async () => {
-      // Check if user is driver (has vehicleId in localStorage)
-      const vehicleId = localStorage.getItem('vehicleId');
-      setIsDriver(!!vehicleId);
+      try {
+        // Check if user is driver (has vehicleId in localStorage)
+        const vehicleId = localStorage.getItem('vehicleId');
+        setIsDriver(!!vehicleId);
 
-      if (!vehicleId) {
-        // Admin view - fetch all leave requests
-        fetchLeaveRequests();
-      } else {
-        // Driver view - fetch driver's leave requests
-        try {
+        if (!vehicleId) {
+          // Admin view - fetch all leave requests
+          await Promise.all([fetchLeaveRequests(), fetchTemporaryDrivers()]);
+        } else {
+          // Driver view - fetch driver's leave requests
           const driverResponse = await axios.get(`${API_URL}/api/driver/${vehicleId}`);
           const staffcode = driverResponse.data.staffcode;
           const leaveResponse = await axios.get(`${API_URL}/getDriverLeaveRequests/${staffcode}`);
           setDriverLeaveRequests(leaveResponse.data);
-          setLoading(false);
-        } catch (err) {
-          setError('Failed to load leave requests');
-          setLoading(false);
         }
+      } catch (err) {
+        if (localStorage.getItem('vehicleId')) {
+          setError('Failed to load leave requests');
+        }
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -55,10 +61,19 @@ const LeaveRequest = () => {
     try {
       const response = await axios.get(`${API_URL}/getLeaveRequests`);
       setLeaveRequests(response.data);
-      setLoading(false);
     } catch (err) {
       setError('Failed to load leave requests');
-      setLoading(false);
+      throw err;
+    }
+  };
+
+  const fetchTemporaryDrivers = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/getdrivers`);
+      setTempDrivers(response.data.filter(driver => driver.driver_type === 'temporary'));
+    } catch (err) {
+      setError('Failed to load temporary drivers');
+      throw err;
     }
   };
 
@@ -147,19 +162,80 @@ const handleInputChange = (e) => {
   };
 
   const handleApprove = async (id, status) => {
+    if (status === 'approved') {
+      const request = leaveRequests.find(req => req.id === id);
+      if (!request) {
+        alert('Leave request details could not be loaded.');
+        return;
+      }
+
+      const fallbackTempDrivers = tempDrivers.filter(driver => driver.driver_type === 'temporary' || !driver.driver_type);
+
+      try {
+        const response = await axios.get(`${API_URL}/getAvailableTempDrivers/${request.leave_date}`);
+        const availableDrivers = response.data || [];
+
+        if (availableDrivers.length === 0) {
+          alert('No temporary drivers are available for this leave date.');
+          return;
+        }
+
+        setTempDrivers(availableDrivers);
+        setSelectedLeaveRequest(request);
+        setIsAssignModalOpen(true);
+      } catch (err) {
+        if (fallbackTempDrivers.length === 0) {
+          alert('No temporary drivers are available to assign.');
+          return;
+        }
+
+        setTempDrivers(fallbackTempDrivers);
+        setSelectedLeaveRequest(request);
+        setIsAssignModalOpen(true);
+      }
+      return;
+    }
+
     try {
       const response = await axios.put(`${API_URL}/approveLeaveRequest/${id}`, { status });
       if (response.data.success) {
-        // Update the local state
-        setLeaveRequests(prev =>
-          prev.map(req =>
-            req.id === id ? { ...req, status } : req
-          )
-        );
+        updateLeaveRequestStatus(id, status);
       }
     } catch (err) {
       alert('Failed to update leave request status');
     }
+  };
+
+  const handleAssignTempDriver = async (tempDriverStaffCode, tempDriverEmail) => {
+    if (!selectedLeaveRequest) return;
+
+    try {
+      const response = await axios.put(`${API_URL}/approveLeaveRequest/${selectedLeaveRequest.id}`, {
+        status: 'approved',
+        tempDriverStaffCode,
+        tempDriverEmail: tempDriverEmail || null,
+        vehicleId: selectedLeaveRequest.vehicleid,
+        leaveDate: selectedLeaveRequest.leave_date,
+        permanentDriverStaffCode: selectedLeaveRequest.staffcode
+      });
+
+      if (response.data.success) {
+        updateLeaveRequestStatus(selectedLeaveRequest.id, 'approved');
+        setIsAssignModalOpen(false);
+        setSelectedLeaveRequest(null);
+        alert(response.data.message);
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to approve and assign temporary driver');
+    }
+  };
+
+  const updateLeaveRequestStatus = (id, status) => {
+    setLeaveRequests(prev =>
+      prev.map(req =>
+        req.id === id ? { ...req, status } : req
+      )
+    );
   };
 
   if (loading) return <div className="loading">Loading...</div>;
@@ -341,6 +417,18 @@ const handleInputChange = (e) => {
           )}
         </div>
       )}
+
+      <AssignTempDriverModal
+        isOpen={isAssignModalOpen}
+        onClose={() => {
+          setIsAssignModalOpen(false);
+          setSelectedLeaveRequest(null);
+          fetchTemporaryDrivers();
+        }}
+        onConfirm={handleAssignTempDriver}
+        availableTempDrivers={tempDrivers}
+        leaveRequestDetails={selectedLeaveRequest}
+      />
     </div>
   );
 };

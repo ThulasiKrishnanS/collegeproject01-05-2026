@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from 'axios';
-import { API_URL } from '../config';
+import axios from "axios";
+import { API_URL } from "../config";
 import "../styles/Login.css";
 
 const Login = () => {
@@ -17,7 +17,7 @@ const Login = () => {
 
     try {
       const response = await axios({
-        method: 'post',
+        method: "post",
         url: `${API_URL}/login`,
         data: {
           username: username.trim(),
@@ -25,113 +25,130 @@ const Login = () => {
           role
         },
         headers: {
-          'Content-Type': 'application/json'
+          "Content-Type": "application/json"
         }
       });
 
       const { data } = response;
-      
+
       if (data.success) {
-        if (role === 'admin') {
-          localStorage.setItem('adminEmail', data.adminInfo.email);
-          localStorage.setItem('isAdmin', 'true');
-          navigate('/home');
+        if (role === "admin") {
+          localStorage.setItem("adminEmail", data.adminInfo.email);
+          localStorage.setItem("isAdmin", "true");
+          navigate("/home");
         } else {
-          localStorage.setItem('vehicleId', data.driverInfo.vehicleId);
-          localStorage.setItem('staffcode', data.driverInfo.staffcode);
-          localStorage.setItem('isDriver', 'true');
-          navigate('/driver-dashboard');
+          localStorage.setItem("vehicleId", data.driverInfo.vehicleId);
+          localStorage.setItem("staffcode", data.driverInfo.staffcode);
+          localStorage.setItem("isDriver", "true");
+          navigate("/driver-dashboard");
         }
       }
     } catch (error) {
-      console.error('Login Error:', error);
-      setError(error.response?.data?.message || 'Invalid credentials');
+      console.error("Login Error:", error);
+      setError(error.response?.data?.message || "Invalid credentials");
     }
   };
 
   return (
     <div className="login-container">
-      <div className="header">
-        <img src="/Images/Logo.png" alt="Left Logo" className="logo left-logo" />
-        <div className="header-content">
-          <h1>National Engineering College</h1>
-          <p>
-            (An Autonomous Institution Affiliated to Anna University Chennai)
-            <br />
-            K.R. Nagar, Kovilpatti - 628503, Thoothukudi Dist. Tamilnadu
-            <br />
-            Phone: 04632 - 222502, 230227 | Email:{" "}
-            <a href="mailto:principal@nec.edu.in" className="header-link">
-              principal@nec.edu.in
-            </a>{" "}
-            | Web:{" "}
-            <a href="https://www.nec.edu.in" target="_blank" rel="noopener noreferrer" className="header-link">
-              www.nec.edu.in
-            </a>
-          </p>
-        </div>
-        <img src="/Images/Founder.jpg" alt="Right Logo" className="logo right-logo" />
-      </div>
+      <div className="login-shell">
+        <header className="login-header">
+          <img src="/Images/Logo.png" alt="National Engineering College Logo" className="logo left-logo" />
+          <div className="header-content">
+            <p className="header-kicker">National Engineering College</p>
+            <p>
+              Autonomous institution affiliated to Anna University, Chennai
+              <br />
+              K.R. Nagar, Kovilpatti - 628503, Thoothukudi District, Tamil Nadu
+              <br />
+              Phone: 04632 - 222502, 230227 | Email:{" "}
+              <a href="mailto:principal@nec.edu.in" className="header-link">
+                principal@nec.edu.in
+              </a>{" "}
+              | Web:{" "}
+              <a
+                href="https://www.nec.edu.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="header-link"
+              >
+                www.nec.edu.in
+              </a>
+            </p>
+          </div>
+          <img src="/Images/Founder.jpg" alt="Founder" className="logo right-logo" />
+        </header>
 
-      <div className="login">
-        <div className="login-box">
-          <h1>Login</h1>
-          <form onSubmit={handleLogin}>
-            <div className="role-selection">
-              <label>
+        <main className="login-main">
+          <section className="login-card">
+            <div className="login-card-header">
+              <p className="panel-kicker">Secure Sign-In</p>
+              <h2>Portal Login</h2>
+              <p>Select your access type and continue to the workspace.</p>
+            </div>
+
+            <form onSubmit={handleLogin} className="login-form">
+              <div className="role-selection">
+                <label className={role === "admin" ? "role-pill active" : "role-pill"}>
+                  <input
+                    type="radio"
+                    value="admin"
+                    checked={role === "admin"}
+                    onChange={(e) => setRole(e.target.value)}
+                  />
+                  <span>Administrator</span>
+                </label>
+
+                <label className={role === "driver" ? "role-pill active" : "role-pill"}>
+                  <input
+                    type="radio"
+                    value="driver"
+                    checked={role === "driver"}
+                    onChange={(e) => setRole(e.target.value)}
+                  />
+                  <span>Driver</span>
+                </label>
+              </div>
+
+              <div className="form-group">
+                <label>{role === "driver" ? "Bus Number" : "User Name"}</label>
                 <input
-                  type="radio"
-                  value="admin"
-                  checked={role === "admin"}
-                  onChange={(e) => setRole(e.target.value)}
+                  type="text"
+                  placeholder={role === "driver" ? "Enter bus number" : "Enter user name"}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                 />
-                Admin
-              </label>
-              <label>
+              </div>
+
+              <div className="form-group">
+                <label>Password</label>
                 <input
-                  type="radio"
-                  value="driver"
-                  checked={role === "driver"}
-                  onChange={(e) => setRole(e.target.value)}
+                  type="password"
+                  placeholder="Enter password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                 />
-                Driver
-              </label>
-            </div>
+              </div>
 
-            <div className="form-group">
-              <label>{role === "driver" ? "Bus Number" : "User Name"}</label>
-              <input
-                type="text"
-                placeholder={role === "driver" ? "Enter Bus Number" : "Enter User Name"}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </div>
+              <div className="stay-signed-in">
+                <input type="checkbox" id="staySignedIn" />
+                <label htmlFor="staySignedIn">Stay signed in on this device</label>
+              </div>
 
-            <div className="form-group">
-              <label>Password</label>
-              <input
-                type="password"
-                placeholder="Enter Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
+              <button type="submit" className="login-button">
+                Sign In
+              </button>
 
-            <div className="stay-signed-in">
-              <input type="checkbox" id="staySignedIn" />
-              <label htmlFor="staySignedIn">Stay signed in</label>
-            </div>
+              {error && <div className="error-message">{error}</div>}
 
-            <button type="submit" className="login-button">Login</button>
-
-            {error && <div className="error-message" style={{ color: 'red', textAlign: 'center', marginTop: '10px' }}>{error}</div>}
-
-            <div className="forgot-password">
-              <a href="#">Forgot password / username</a>
-            </div>
-          </form>
-        </div>
+              <div className="forgot-password">
+                <button type="button" className="forgot-password-button">
+                  Forgot password or username?
+                </button>
+              </div>
+            </form>
+          </section>
+        </main>
       </div>
     </div>
   );

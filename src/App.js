@@ -23,7 +23,6 @@ import LeaveRequest from "./Frontend/pages/LeaveRequest";
 import DriverQuery from "./Frontend/pages/DriverAllotment/DriverQuery";
 import BusLocation from "./Frontend/pages/BusLocation";
 import DriverAttendance from "./Frontend/pages/DriverAttendance";
-import StudentAttendance from "./Frontend/pages/StudentAttendance";
 import DriverApp from "./Frontend/pages/DriverApp";
 import BackgroundSlideshow from "./Frontend/components/BackgroundSlideshow";
 

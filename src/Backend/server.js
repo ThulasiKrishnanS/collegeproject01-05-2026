@@ -31,6 +31,71 @@ app.use(cors({
 
 app.use(express.json());
 
+const ensureTravellerSchema = async (dbConnection) => {
+    const promiseConnection = dbConnection.promise();
+    const [tableRows] = await promiseConnection.query("SHOW TABLES LIKE 'traveller'");
+
+    if (!Array.isArray(tableRows) || tableRows.length === 0) {
+        await promiseConnection.query(`
+            CREATE TABLE traveller (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(255) NOT NULL,
+                rollno VARCHAR(50) NOT NULL,
+                role VARCHAR(100),
+                year VARCHAR(50),
+                stafftype VARCHAR(100),
+                branch VARCHAR(100),
+                phoneno VARCHAR(20),
+                city VARCHAR(100),
+                place VARCHAR(100),
+                stage_name VARCHAR(100),
+                point VARCHAR(100),
+                routeid VARCHAR(50),
+                UNIQUE KEY uk_traveller_rollno (rollno)
+            )
+        `);
+        return;
+    }
+
+    const requiredColumns = [
+        { name: 'name', definition: "ALTER TABLE traveller ADD COLUMN name VARCHAR(255) NOT NULL DEFAULT ''" },
+        { name: 'rollno', definition: "ALTER TABLE traveller ADD COLUMN rollno VARCHAR(50) NOT NULL DEFAULT ''" },
+        { name: 'role', definition: "ALTER TABLE traveller ADD COLUMN role VARCHAR(100) NULL" },
+        { name: 'year', definition: "ALTER TABLE traveller ADD COLUMN year VARCHAR(50) NULL" },
+        { name: 'stafftype', definition: "ALTER TABLE traveller ADD COLUMN stafftype VARCHAR(100) NULL" },
+        { name: 'branch', definition: "ALTER TABLE traveller ADD COLUMN branch VARCHAR(100) NULL" },
+        { name: 'phoneno', definition: "ALTER TABLE traveller ADD COLUMN phoneno VARCHAR(20) NULL" },
+        { name: 'city', definition: "ALTER TABLE traveller ADD COLUMN city VARCHAR(100) NULL" },
+        { name: 'place', definition: "ALTER TABLE traveller ADD COLUMN place VARCHAR(100) NULL" },
+        { name: 'stage_name', definition: "ALTER TABLE traveller ADD COLUMN stage_name VARCHAR(100) NULL" },
+        { name: 'point', definition: "ALTER TABLE traveller ADD COLUMN point VARCHAR(100) NULL" },
+        { name: 'routeid', definition: "ALTER TABLE traveller ADD COLUMN routeid VARCHAR(50) NULL" }
+    ];
+
+    const [columnRows] = await promiseConnection.query("SHOW COLUMNS FROM traveller");
+    const existingColumns = new Set((columnRows || []).map((column) => column.Field));
+
+    for (const column of requiredColumns) {
+        if (!existingColumns.has(column.name)) {
+            await promiseConnection.query(column.definition);
+            existingColumns.add(column.name);
+        }
+    }
+
+    if (existingColumns.has('place') && existingColumns.has('city')) {
+        await promiseConnection.query("UPDATE traveller SET city = place WHERE (city IS NULL OR city = '') AND place IS NOT NULL");
+    }
+
+    if (existingColumns.has('point') && existingColumns.has('stage_name')) {
+        await promiseConnection.query("UPDATE traveller SET stage_name = point WHERE (stage_name IS NULL OR stage_name = '') AND point IS NOT NULL");
+    }
+
+    const [indexRows] = await promiseConnection.query("SHOW INDEX FROM traveller WHERE Key_name = 'uk_traveller_rollno'");
+    if (existingColumns.has('rollno') && Array.isArray(indexRows) && indexRows.length === 0) {
+        await promiseConnection.query("ALTER TABLE traveller ADD UNIQUE KEY uk_traveller_rollno (rollno)");
+    }
+};
+
 // Simple authentication middleware for admin routes
 const requireAdmin = (req, res, next) => {
     // For now, just check if admin is logged in (you can implement proper JWT later)
@@ -54,6 +119,14 @@ connection.connect((err) => {
         process.exit(1);
     }
     console.log('Connected to database successfully');
+
+    ensureTravellerSchema(connection)
+        .then(() => {
+            console.log('Traveller schema is ready');
+        })
+        .catch((schemaError) => {
+            console.error('Failed to prepare traveller schema:', schemaError);
+        });
 });
 
 // Make connection available to routes

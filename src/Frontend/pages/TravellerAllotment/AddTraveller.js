@@ -1,254 +1,380 @@
-import React, { useState, useEffect } from "react";
-import "../../styles/AddTraveller.css";
+import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import * as XLSX from "xlsx";
+import "../../styles/AddTraveller.css";
+import { API_URL } from "../../config";
+
+const initialTravellerData = {
+  name: "",
+  rollno: "",
+  role: "",
+  year: "",
+  stafftype: "",
+  branch: "",
+  phoneno: "",
+  city: "",
+  routeid: "",
+  stage: ""
+};
+
+const yearOptions = [
+  { value: "1styear", label: "1st Year" },
+  { value: "2ndyear", label: "2nd Year" },
+  { value: "3rdyear", label: "3rd Year" },
+  { value: "4thyear", label: "4th Year" }
+];
+const staffTypeOptions = ["Teaching", "Non Teaching"];
+
+const normalizeColumnKey = (key) =>
+  String(key || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+const firstValue = (row, keys) => {
+  const entries = Object.entries(row || {});
+  const normalizedRow = new Map(entries.map(([key, value]) => [normalizeColumnKey(key), value]));
+
+  for (const key of keys) {
+    const directValue = row?.[key];
+    if (directValue !== undefined && directValue !== null && String(directValue).trim() !== "") {
+      return String(directValue).trim();
+    }
+
+    const normalizedValue = normalizedRow.get(normalizeColumnKey(key));
+    if (normalizedValue !== undefined && normalizedValue !== null && String(normalizedValue).trim() !== "") {
+      return String(normalizedValue).trim();
+    }
+  }
+
+  return "";
+};
 
 const AddTraveller = () => {
-    const [routeOptions, setRouteOptions] = useState([]);
-    const [stageOptions, setStageOptions] = useState([]);
-    const [travellerData, setTravellerData] = useState({
-        name: "",
-        rollno: "",
-        role: "",
-        year: "",
-        doorno: "",
-        street: "",
-        place: "",
-        branch: "",
-        routeid: "",
-        point: ""
+  const [routeOptions, setRouteOptions] = useState([]);
+  const [stageOptions, setStageOptions] = useState([]);
+  const [travellerData, setTravellerData] = useState(initialTravellerData);
+  const [importFile, setImportFile] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+
+  useEffect(() => {
+    const fetchRoutes = async () => {
+      try {
+        const response = await axios.get(`${API_URL}/getRoute`);
+        setRouteOptions(Array.isArray(response.data) ? response.data : []);
+      } catch (error) {
+        console.error("Error fetching routes:", error);
+      }
+    };
+
+    fetchRoutes();
+  }, []);
+
+  useEffect(() => {
+    const fetchStages = async () => {
+      if (!travellerData.routeid) {
+        setStageOptions([]);
+        return;
+      }
+
+      try {
+        const response = await axios.get(`${API_URL}/getStagesByRouteId`, {
+          params: { routeid: travellerData.routeid }
+        });
+        setStageOptions(response.data?.stages || []);
+      } catch (error) {
+        console.error("Error fetching stages:", error);
+        setStageOptions([]);
+      }
+    };
+
+    fetchStages();
+  }, [travellerData.routeid]);
+
+  const routeLookup = useMemo(() => {
+    const lookup = new Map();
+
+    routeOptions.forEach((route) => {
+      const routeId = String(route.routeid || "").trim();
+      const routeName = String(route.routename || "").trim();
+
+      if (routeId) {
+        lookup.set(routeId.toLowerCase(), routeId);
+      }
+
+      if (routeName) {
+        lookup.set(routeName.toLowerCase(), routeId);
+        lookup.set(`${routeId} - ${routeName}`.toLowerCase(), routeId);
+      }
     });
-    const [importYear, setImportYear] = useState("");
-    const [importFile, setImportFile] = useState(null);
-    const [isImporting, setIsImporting] = useState(false);
 
-    useEffect(() => {
-        axios.get("http://localhost:5000/getRoute")
-            .then(response => {
-                const filteredRoutes = response.data.map(route => ({
-                    routeid: route.routeid,
-                    routename: route.routename
-                }));
-                setRouteOptions(filteredRoutes);
-            })
-            .catch(error => console.error("Error fetching routes:", error));
-    }, []);
-    
+    return lookup;
+  }, [routeOptions]);
 
-    const handleChange = (e) => {
-        let { name, value } = e.target;
+  const resetForm = () => {
+    setTravellerData(initialTravellerData);
+    setStageOptions([]);
+  };
 
-        if (name === "routeid") {  // ✅ corrected
-            value = String(value);
-            axios.get(`http://localhost:5000/getStagesByRouteId?routeid=${value}`)
-                .then(res => setStageOptions(res.data.stages))
-                .catch(err => {
-                    console.error("Error fetching stages:", err);
-                    setStageOptions([]);
-                });
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+
+    setTravellerData((previous) => {
+      const updatedData = {
+        ...previous,
+        [name]: value
+      };
+
+      if (name === "role") {
+        if (value === "Student") {
+          updatedData.stafftype = "";
         }
-
-        setTravellerData(prev => ({
-            ...prev,
-            [name]: value
-        }));
-    };
-
-    const handleImport = () => {
-        if (!importYear) {
-            return alert("Please select a year before importing.");
+        if (value === "Staff") {
+          updatedData.year = "";
         }
-        if (!importFile) {
-            return alert("Please select an Excel file to import.");
-        }
+      }
 
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-            try {
-                setIsImporting(true);
-                const data = new Uint8Array(e.target.result);
-                const workbook = XLSX.read(data, { type: "array" });
-                const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-                const rawData = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+      if (name === "routeid") {
+        updatedData.stage = "";
+      }
 
-                const mappedData = rawData.map(row => {
-                    const rollno = row.rollno || row.RegNo || row["Reg No"] || row["reg no"] || row["student reg no"] || row["Student Reg No"] || row["RegNo"] || row["REGNO"];
-                    const name = row.name || row.Name || row["Student Name"] || row["student name"];
-                    const branch = row.department || row.Department || row.dept || row.Dept || row.branch || row.Branch;
-                    const point = row.stage || row.Stage || row.point || row.Point;
-                    const routeid = row["allocated bus no"] || row["Allocated Bus No"] || row["allocatedBusNo"] || row["allocated_bus_no"] || row.busno || row.BusNo || row["Bus No"] || row["bus no"] || row.routeid || row.RouteID || row.route_id;
+      return updatedData;
+    });
+  };
 
-                    return {
-                        rollno,
-                        name,
-                        role: importYear === "staff" ? "Staff" : "Student",
-                        year: importYear,
-                        branch,
-                        doorno: "",
-                        street: "",
-                        place: "",
-                        point,
-                        routeid,
-                    };
-                }).filter(item => item.rollno && item.name);
+  const buildPayload = (data) => ({
+    name: data.name.trim(),
+    rollno: data.rollno.trim(),
+    role: data.role,
+    year: data.role === "Student" ? data.year : "",
+    stafftype: data.role === "Staff" ? data.stafftype : "",
+    branch: data.branch.trim(),
+    phoneno: data.phoneno.trim(),
+    city: data.city.trim(),
+    routeid: data.routeid,
+    stage: data.stage
+  });
 
-                if (mappedData.length === 0) {
-                    alert("No valid rows found in the Excel file.");
-                    setIsImporting(false);
-                    return;
-                }
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
-                await axios.post("http://localhost:5000/importTravellers", mappedData);
-                alert("Traveller data imported successfully.");
-                setImportFile(null);
-                setImportYear("");
-            } catch (err) {
-                console.error(err);
-                alert("Error importing traveller data.");
-            } finally {
-                setIsImporting(false);
-            }
+    try {
+      setIsSubmitting(true);
+      await axios.post(`${API_URL}/addTraveller`, buildPayload(travellerData));
+      alert("Traveller added successfully.");
+      resetForm();
+    } catch (error) {
+      console.error("Error submitting traveller:", error);
+      alert(error.response?.data?.message || "Failed to add traveller.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const parseImportRows = (rows) =>
+    rows
+      .map((row) => {
+        const routeValue = firstValue(row, [
+          "Route",
+          "route",
+          "Route Name",
+          "route name",
+          "RouteNo",
+          "route no",
+          "RouteID",
+          "routeid",
+          "Allocated Bus No",
+          "allocated bus no",
+          "Bus No",
+          "bus no"
+        ]);
+
+        const routeid = routeLookup.get(routeValue.toLowerCase()) || routeValue;
+        const role = firstValue(row, ["Role", "role"]) || "Student";
+
+        return {
+          name: firstValue(row, ["Name", "name", "Student Name", "student name"]),
+          rollno: firstValue(row, ["Roll Number", "roll number", "RollNo", "rollno", "RegNo", "Reg No"]),
+          role,
+          year: role.toLowerCase() === "student" ? firstValue(row, ["Year", "year"]) : "",
+          stafftype:
+            role.toLowerCase() === "staff"
+              ? firstValue(row, ["Staff Type", "staff type", "StaffType", "stafftype"])
+              : "",
+          branch: firstValue(row, ["Branch", "branch", "Department", "department", "Dept", "dept"]),
+          phoneno: firstValue(row, ["Ph no", "PH No", "Phone No", "phone no", "Phone", "phone", "Mobile", "mobile", "Mobile No", "mobile no"]),
+          city: firstValue(row, ["City", "city", "Place", "place", "Town", "town", "Location", "location"]),
+          routeid,
+          stage: firstValue(row, ["Stage", "stage", "Stage Name", "stage name", "StageName", "Pickup Point", "pickup point", "Point", "point"])
         };
+      })
+      .filter((traveller) => traveller.name && traveller.rollno && traveller.routeid);
 
-        reader.readAsArrayBuffer(importFile);
+  const handleImport = () => {
+    if (!importFile) {
+      alert("Please choose an Excel file to import.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      try {
+        setIsImporting(true);
+        const data = new Uint8Array(event.target.result);
+        const workbook = XLSX.read(data, { type: "array" });
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+        const travellers = parseImportRows(rows);
+
+        if (travellers.length === 0) {
+          alert("No valid traveller rows were found in the Excel file.");
+          return;
+        }
+
+        await axios.post(`${API_URL}/importTravellers`, travellers);
+        alert(`Successfully imported ${travellers.length} travellers.`);
+        setImportFile(null);
+      } catch (error) {
+        console.error("Error importing traveller data:", error);
+        alert(error.response?.data?.message || "Failed to import traveller data.");
+      } finally {
+        setIsImporting(false);
+      }
     };
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
+    reader.readAsArrayBuffer(importFile);
+  };
 
-        axios.post("http://localhost:5000/addTraveller", travellerData)
-            .then(res => {
-                alert("Traveller details submitted successfully!");
-            })
-            .catch(err => {
-                console.error(err);
-                alert("Error submitting details.");
-            });
-    };
-
-    return (
-        <div className="traveller-form-container">
-            <form className="traveller-form" onSubmit={handleSubmit}>
-                <h2 className="traveller-title">Traveller Allotment</h2>
-
-                <div className="traveller-import-section">
-                    <h3>Import Traveller List</h3>
-                    <div className="traveller-form-group">
-                        <label>Select Year</label>
-                        <select value={importYear} onChange={(e) => setImportYear(e.target.value)} required>
-                            <option value="">Select Year</option>
-                            <option value="1styear">1st Year</option>
-                            <option value="2ndyear">2nd Year</option>
-                            <option value="3rdyear">3rd Year</option>
-                            <option value="4thyear">4th Year</option>
-                            <option value="staff">Staff</option>
-                        </select>
-                    </div>
-                    <div className="traveller-form-group">
-                        <label>Excel File</label>
-                        <input type="file" accept=".xlsx,.xls" onChange={(e) => setImportFile(e.target.files[0])} />
-                    </div>
-                    <button
-                        type="button"
-                        className="traveller-submit-button"
-                        onClick={handleImport}
-                        disabled={!importYear || !importFile || isImporting}
-                    >
-                        {isImporting ? "Importing..." : "Import Excel"}
-                    </button>
-                    <p className="import-note">Use Excel columns: Regno, Name, Department, Stage, Allocated Bus No</p>
-                    <hr />
-                </div>
-
-                <div className="traveller-form-group">
-                    <label>Name</label>
-                    <input type="text" name="name" value={travellerData.name} onChange={handleChange} required />
-                </div>
-
-                <div className="traveller-form-group">
-                    <label>Roll Number</label>
-                    <input type="text" name="rollno" value={travellerData.rollno} onChange={handleChange} required />
-                </div>
-
-                <div className="traveller-form-group">
-                    <label>Role</label>
-                    <select name="role" value={travellerData.role} onChange={handleChange} required>
-                        <option value="">Select Role</option>
-                        <option value="Student">Student</option>
-                        <option value="Staff">Staff</option>
-                    </select>
-                </div>
-
-                <div className="traveller-form-group">
-                    <label>Year</label>
-                    <select name="year" value={travellerData.year} onChange={handleChange} required>
-                        <option value="">Select Year</option>
-                        <option value="1styear">1st Year</option>
-                        <option value="2ndyear">2nd Year</option>
-                        <option value="3rdyear">3rd Year</option>
-                        <option value="4thyear">4th Year</option>
-                        <option value="staff">Staff</option>
-                    </select>
-                </div>
-
-                <div className="traveller-form-group">
-                    <label>Branch</label>
-                    <input type="text" name="branch" value={travellerData.branch} onChange={handleChange} required />
-                </div>
-
-                <div className="traveller-form-group">
-                    <label>Door No</label>
-                    <input type="text" name="doorno" value={travellerData.doorno} onChange={handleChange} required /> {/* ✅ corrected */}
-                </div>
-
-                <div className="traveller-form-group">
-                    <label>Street</label>
-                    <input type="text" name="street" value={travellerData.street} onChange={handleChange} required />
-                </div>
-
-                <div className="traveller-form-group">
-                    <label>Place</label>
-                    <select name="place" value={travellerData.place} onChange={handleChange} required>
-                        <option value="">Select City</option>
-                        <option value="Kovilpatti">Kovilpatti</option>
-                        <option value="Thoothukudi">Thoothukudi</option>
-                        <option value="Tirunelveli">Tirunelveli</option>
-                        <option value="Sattur">Sattur</option>
-                        <option value="Virudhunagar">Virudhunagar</option>
-                        <option value="Vilathikulam">Vilathikulam</option>
-                        <option value="Sivakasi">Sivakasi</option>
-                        <option value="Kayathar">Kayathar</option>
-                        <option value="Sankarakovil">Sankarakovil</option>
-                        <option value="Kalugumali">Kalugumali</option>
-                    </select>
-                </div>
-
-                <div className="traveller-form-group">
-                    <label>Route</label>
-                    <select name="routeid" value={travellerData.routeid} onChange={handleChange} required>
-                        <option value="">Select Route</option>
-                        {routeOptions.map((route, index) => (
-                        <option key={index} value={route.routeid}>
-                            {route.routeid} - {route.routename}
-                        </option>
-                        ))}
-                    </select>
-                </div>
-
-                <div className="traveller-form-group">
-                    <label>Point (Stage)</label>
-                    <select name="point" value={travellerData.point} onChange={handleChange} required>
-                        <option value="">Select Stage</option>
-                        {stageOptions.map((stage, idx) => (
-                            <option key={idx} value={stage}>{stage}</option>
-                        ))}
-                    </select>
-                </div>
-
-                <button type="submit" className="traveller-submit-button">Submit</button>
-            </form>
+  return (
+    <div className="traveller-form-container">
+      <form className="traveller-form traveller-form-grid-layout" onSubmit={handleSubmit}>
+        <div className="traveller-header-block">
+          <h2 className="traveller-title">Add Traveller</h2>
+          <p className="traveller-subtitle">
+            Add travellers manually or import many records from Excel in one step.
+          </p>
         </div>
-    );
+
+        <section className="traveller-import-card">
+          <h3>Import From Excel</h3>
+          <p>
+            Supported columns: <strong>Name</strong>, <strong>Roll Number</strong>, <strong>Role</strong>,
+            <strong> Year</strong>, <strong>Staff Type</strong>, <strong>Branch</strong>,
+            <strong> Ph no</strong>, <strong>City</strong>, <strong>Route</strong>, <strong>Stage</strong>.
+          </p>
+          <div className="traveller-import-row">
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={(event) => setImportFile(event.target.files?.[0] || null)}
+            />
+            <button
+              type="button"
+              className="traveller-submit-button traveller-secondary-button"
+              onClick={handleImport}
+              disabled={!importFile || isImporting}
+            >
+              {isImporting ? "Importing..." : "Import Excel"}
+            </button>
+          </div>
+        </section>
+
+        <div className="traveller-form-grid">
+          <div className="traveller-form-group">
+            <label>Name</label>
+            <input type="text" name="name" value={travellerData.name} onChange={handleChange} required />
+          </div>
+
+          <div className="traveller-form-group">
+            <label>Roll Number</label>
+            <input type="text" name="rollno" value={travellerData.rollno} onChange={handleChange} required />
+          </div>
+
+          <div className="traveller-form-group">
+            <label>Role</label>
+            <select name="role" value={travellerData.role} onChange={handleChange} required>
+              <option value="">Select Role</option>
+              <option value="Student">Student</option>
+              <option value="Staff">Staff</option>
+            </select>
+          </div>
+
+          <div className="traveller-form-group">
+            <label>{travellerData.role === "Staff" ? "Staff Type" : "Year"}</label>
+            {travellerData.role === "Staff" ? (
+              <select name="stafftype" value={travellerData.stafftype} onChange={handleChange} required>
+                <option value="">Select Staff Type</option>
+                {staffTypeOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <select name="year" value={travellerData.year} onChange={handleChange} required={travellerData.role === "Student"}>
+                <option value="">Select Year</option>
+                {yearOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          <div className="traveller-form-group">
+            <label>Branch</label>
+            <input type="text" name="branch" value={travellerData.branch} onChange={handleChange} required />
+          </div>
+
+          <div className="traveller-form-group">
+            <label>Phone Number</label>
+            <input type="tel" name="phoneno" value={travellerData.phoneno} onChange={handleChange} required />
+          </div>
+
+          <div className="traveller-form-group">
+            <label>City</label>
+            <input type="text" name="city" value={travellerData.city} onChange={handleChange} required />
+          </div>
+
+          <div className="traveller-form-group">
+            <label>Route</label>
+            <select name="routeid" value={travellerData.routeid} onChange={handleChange} required>
+              <option value="">Select Route</option>
+              {routeOptions.map((route) => (
+                <option key={route.routeid} value={route.routeid}>
+                  {route.routeid} - {route.routename}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="traveller-form-group traveller-form-group-full">
+            <label>Stage</label>
+            <select
+              name="stage"
+              value={travellerData.stage}
+              onChange={handleChange}
+              disabled={!travellerData.routeid}
+              required
+            >
+              <option value="">{travellerData.routeid ? "Select Stage" : "Select Route First"}</option>
+              {stageOptions.map((stage) => (
+                <option key={stage} value={stage}>
+                  {stage}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" className="traveller-submit-button" disabled={isSubmitting}>
+          {isSubmitting ? "Saving..." : "Save Traveller"}
+        </button>
+      </form>
+    </div>
+  );
 };
 
 export default AddTraveller;

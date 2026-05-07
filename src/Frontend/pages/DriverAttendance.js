@@ -85,8 +85,14 @@ const DriverAttendance = () => {
       <button className="back-btn" onClick={() => navigate(-1)}>
         <FaArrowLeft />
       </button>
-      <h1>Student Attendance Count</h1>
       <DriverPageHeader />
+      <div className="attendance-shell">
+        <div className="attendance-page-header">
+          <p className="attendance-eyebrow">Driver Workspace</p>
+          <h1>Student Attendance Count</h1>
+          <p>Record the number of students travelling on the assigned route for the selected date.</p>
+        </div>
+
       <div className="attendance-card">
         <form onSubmit={handleSubmit} className="attendance-form">
           <div className="form-group">
@@ -133,6 +139,7 @@ const DriverAttendance = () => {
           <p><strong>Route ID:</strong> <span>{routeId}</span></p>
           <p><strong>Staff Code:</strong> <span>{staffcode}</span></p>
         </div>
+      </div>
       </div>
     </div>
   );

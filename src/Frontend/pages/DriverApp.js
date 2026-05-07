@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import io from 'socket.io-client';
+import { FaBroadcastTower, FaBus, FaMapMarkerAlt, FaSignal } from 'react-icons/fa';
 import DriverPageHeader from '../components/DriverPageHeader';
 import '../styles/DriverApp.css';
 
@@ -151,11 +152,20 @@ const DriverApp = () => {
 
   return (
 <div className="driver-app-container">
-      <h2>Driver Location Sharing</h2>
       <DriverPageHeader />
-      
+      <div className="driver-app-shell">
+      <div className="driver-app-header">
+        <p className="driver-app-eyebrow">Driver Workspace</p>
+        <h2>Driver Location Sharing</h2>
+        <p>Enable live location only during active trips so the institution can monitor bus movement accurately.</p>
+      </div>
+
       {!driverInfo && (
         <div className="app-login-section">
+          <div className="app-section-head">
+            <FaBus />
+            <span>Vehicle Access</span>
+          </div>
           <p>Enter your Vehicle ID to start sharing location:</p>
           <input
             type="text"
@@ -169,6 +179,10 @@ const DriverApp = () => {
 
 {driverInfo && (
         <div className="app-driver-info">
+          <div className="app-section-head">
+            <FaBroadcastTower />
+            <span>Assigned Vehicle</span>
+          </div>
           <p><strong>Staff Code:</strong> {driverInfo.staffcode}</p>
           <p><strong>Vehicle ID:</strong> {busId}</p>
         </div>
@@ -192,6 +206,10 @@ const DriverApp = () => {
 
       {location && (
         <div className="location-display">
+          <div className="app-section-head">
+            <FaMapMarkerAlt />
+            <span>Current Location</span>
+          </div>
           <h3>Current Location</h3>
           <p><strong>Latitude:</strong> {location.latitude.toFixed(6)}</p>
           <p><strong>Longitude:</strong> {location.longitude.toFixed(6)}</p>
@@ -200,8 +218,13 @@ const DriverApp = () => {
       )}
 
       <div className="status">
+        <div className="app-section-head">
+          <FaSignal />
+          <span>Sharing Status</span>
+        </div>
         <p><strong>Status:</strong> {isSharing ? 'Sharing Location' : 'Not Sharing'}</p>
         {!busId.trim() && <p style={{color: 'red'}}>Please enter Vehicle ID</p>}
+      </div>
       </div>
     </div>
   );

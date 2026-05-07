@@ -165,7 +165,28 @@ const handleDelete = async (vehicleId) => {
         </div>
 
         <div style={{ textAlign: "right", margin: "10px 0" }}>
-          <button className="report-button" onClick={() => exportToExcel(vehicles, "Vehicle_Report")}>
+          <button
+            className="report-button"
+            onClick={() =>
+              exportToExcel(
+                vehicles.map((vehicle) => ({
+                  "Vehicle Type": vehicle.vehicletype,
+                  "Vehicle ID": vehicle.vehicleid,
+                  "Seat Capacity": vehicle.seatcapacity,
+                  "Allocated Seats": vehicle.allocated_count ?? 0,
+                  "Available Seats": vehicle.available_seats ?? vehicle.seatcapacity ?? 0,
+                  "Registration No": vehicle.registrationno,
+                  "Route ID": vehicle.routeid,
+                  "Registration Date": vehicle.registrationdate,
+                  "RC No": vehicle.rcno,
+                  "Purchase Date": vehicle.purchasedate,
+                  "Vendor ID": vehicle.vendorid,
+                  "Registration Place": vehicle.registrationplace
+                })),
+                "Vehicle_Report"
+              )
+            }
+          >
             Generate Report
           </button>
         </div>
@@ -178,6 +199,7 @@ const handleDelete = async (vehicleId) => {
               <th>Vehicle Type</th>
               <th>Vehicle ID</th>
               <th>Seat Capacity</th>
+              <th>Available Seats</th>
               <th>Reg No</th>
               <th>Route ID</th>
               <th>Reg Date</th>
@@ -196,6 +218,7 @@ const handleDelete = async (vehicleId) => {
                   <td>{vehicle.vehicletype}</td>
                   <td>{vehicle.vehicleid}</td>
                   <td>{vehicle.seatcapacity}</td>
+                  <td>{vehicle.available_seats ?? vehicle.seatcapacity ?? "N/A"}</td>
                   <td>{vehicle.registrationno}</td>
                   <td>{vehicle.routeid || "N/A"}</td>
                   <td>{vehicle.registrationdate ? new Date(vehicle.registrationdate).toLocaleDateString() : "N/A"}</td>
@@ -251,7 +274,7 @@ const handleDelete = async (vehicleId) => {
               ))
             ) : (
               <tr>
-                <td colSpan="12">No vehicle data available</td>
+                <td colSpan="13">No vehicle data available</td>
               </tr>
             )}
           </tbody>
@@ -450,6 +473,8 @@ const handleDelete = async (vehicleId) => {
                 <div>
                   <strong>Vehicle Type:</strong> {selectedVehicle.vehicletype || 'N/A'}<br/>
                   <strong>Seat Capacity:</strong> {selectedVehicle.seatcapacity || 'N/A'}<br/>
+                  <strong>Allocated Seats:</strong> {selectedVehicle.allocated_count ?? 0}<br/>
+                  <strong>Available Seats:</strong> {selectedVehicle.available_seats ?? selectedVehicle.seatcapacity ?? 'N/A'}<br/>
                   <strong>Registration No:</strong> {selectedVehicle.registrationno || 'N/A'}<br/>
                   <strong>Route ID:</strong> {selectedVehicle.routeid || 'N/A'}<br/>
                   <strong>Registration Date:</strong> {selectedVehicle.registrationdate ? new Date(selectedVehicle.registrationdate).toLocaleDateString() : 'N/A'}<br/>
